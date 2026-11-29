@@ -22,7 +22,7 @@ public:
         torch::Tensor Q, // process noise covariance
         torch::Tensor R, // measurement noise covariance
         torch::Tensor P, // Initial estimate error covariance
-        torch::Tensor x0, // Initial state estimate
+        torch::Tensor x0, // Initial state estimate (mean)
         torch::Device device = torch::kCPU
     ) : nx_(state_dim),
         nz_(obs_dim),
@@ -38,24 +38,24 @@ public:
         L_Q_ = torch::linalg_cholesky(Q_);
     }
 
-    // Initialize ensemble around an initial state mean and covariance
     void initialize(
       torch::Tensor& x0, 
       const torch::Tensor& P0) {
 
-      //P0=L_P0 * L_P0^*
-     auto L_P0 = torch::linalg_cholesky(P0.to(device_));
-     auto opts=torch::TensorOptions().dtype(torch::kFloat64).device(device_);
-     auto noise = torch::randn({nx_},opts); 
-     x_ = x0.to(device_) + torch::matmul(noise, L_P0.t());
+//P0=L_P0 * L_P0^*
+//   auto L_P0 = torch::linalg_cholesky(P0.to(device_));
+//   auto opts=torch::TensorOptions().dtype(torch::kFloat64).device(device_);
+//   auto noise = torch::randn({nx_},opts); 
+//   x_ = x0.to(device_) + torch::matmul(noise, L_P0.t());
+     x_ = x0.to(device_);
     }
 
     torch::Tensor predict(double alpha,int n) {
 
         x_ = torch::matmul(F_, x_);
-        auto opts=torch::TensorOptions().dtype(torch::kFloat64).device(device_);
-        auto noise = torch::randn({nx_},opts); 
-        x_ = x_ + torch::matmul(noise, L_Q_.t());
+//      auto opts=torch::TensorOptions().dtype(torch::kFloat64).device(device_);
+//      auto noise = torch::randn({nx_},opts); 
+//      x_ = x_ + torch::matmul(noise, L_Q_.t());
         P_ = torch::matmul(torch::matmul(F_, P_), F_.transpose(0, 1)) + Q_;
         return x_;
 
@@ -158,37 +158,38 @@ public:
     // Analysis (Update) Step using Perturbed Observations
     void update(const torch::Tensor& z) {
 
-        auto opts=torch::TensorOptions().dtype(torch::kFloat64).device(device_);
-        auto z_dev = z.to(device_); // [nz]
+     auto opts=torch::TensorOptions().dtype(torch::kFloat64).device(device_);
+     auto z_dev = z.to(device_); // [nz]
 
-        // 1. Map ensemble into observation space: [N, nz]
-        auto Z_ens = h_(ensemble_);
+      // 1. Map ensemble into observation space: [N, nz]
+     auto Z_ens = h_(ensemble_);
 
-        // 2. Compute ensemble means
-        auto x_mean = ensemble_.mean(0, /*keepdim=*/true); // [1, nx]
-        auto z_mean = Z_ens.mean(0, /*keepdim=*/true);     // [1, nz]
+      // 2. Compute ensemble means
+     auto x_mean = ensemble_.mean(0, /*keepdim=*/true); // [1, nx]
+     auto z_mean = Z_ens.mean(0, /*keepdim=*/true);     // [1, nz]
 
-        // 3. Compute ensemble anomalies (deviations from the mean)
-        auto A_x = ensemble_ - x_mean; // [N, nx]
-        auto A_z = Z_ens - z_mean;     // [N, nz]
+      // 3. Compute ensemble anomalies (deviations from the mean)
+     auto A_x = ensemble_ - x_mean; // [N, nx]
+     auto A_z = Z_ens - z_mean;     // [N, nz]
 
-        // 4. Compute sample covariances: P_xz and P_zz
-        double norm = 1.0 / static_cast<double>(N_ - 1);
-        auto P_xz = norm * torch::matmul(A_x.t(), A_z);//[nx, nz]
-        auto P_zz = norm * torch::matmul(A_z.t(), A_z) + R_;//[nz, nz]
+      // 4. Compute sample covariances: P_xz and P_zz
+     double norm = 1.0 / static_cast<double>(N_ - 1);
+     auto P_xz = norm * torch::matmul(A_x.t(), A_z);//[nx, nz]
+     auto P_zz = norm * torch::matmul(A_z.t(), A_z) + R_;//[nz, nz]
 
-        // 5. Compute Kalman Gain: K = P_xz * P_zz^{-1}
-        // Using torch::linalg_solve on transposes avoids explicit matrix inversion:
-        // P_zz * K^T = P_xz^T  =>  K = (P_zz^{-1} * P_xz^T)^T
-        auto K = torch::linalg_solve(P_zz, P_xz.t(), /*left=*/true).t(); // [nx, nz]
+     // 5. Compute Kalman Gain: K = P_xz * P_zz^{-1}
+     // Using torch::linalg_solve on transposes avoids 
+     // explicit matrix inversion:
+     // P_zz * K^T = P_xz^T  =>  K = (P_zz^{-1} * P_xz^T)^T
+     auto K = torch::linalg_solve(P_zz, P_xz.t(),/*left=*/true).t(); // [nx, nz]
 
-        // 6. Generate perturbed observations for each ensemble member
-        auto v = torch::matmul( torch::randn({N_, nz_},opts), L_R_.t());
-        auto Z_perturbed = z_dev.unsqueeze(0) + v; // [N, nz]
+     // 6. Generate perturbed observations for each ensemble member
+     auto v = torch::matmul( torch::randn({N_, nz_},opts), L_R_.t());
+     auto Z_perturbed = z_dev.unsqueeze(0) + v; // [N, nz]
 
-        // 7. Update ensemble members
-        auto innovation = Z_perturbed - Z_ens; // [N, nz]
-        ensemble_ = ensemble_ + torch::matmul(innovation, K.t()); // [N, nx]
+     // 7. Update ensemble members
+     auto innovation = Z_perturbed - Z_ens; // [N, nz]
+     ensemble_ = ensemble_ + torch::matmul(innovation, K.t()); // [N, nx]
     }
 
     torch::Tensor get_mean() const {
@@ -251,6 +252,7 @@ int main() {
     torch::Device device(torch::cuda::is_available() ? torch::kCUDA : torch::kCPU);
     std::cout << "Running EnKF on: " << (device.is_cuda() ? "CUDA" : "CPU") << "\n\n";
 
+    const int N_realization=2500;
     const int N = 2500;   // Ensemble size
     const int Nx = 200;    // State dimension
     const int Nz = Nx;    // Observation dimension (position only)
@@ -297,7 +299,7 @@ int main() {
     double noise_variance=0.01;
     double noise_sd=std::sqrt(noise_variance);
 
-    double process_noise_variance=0.5;
+    double process_noise_variance=0.01;
     double process_noise_sd=std::sqrt(process_noise_variance);
 
     auto opts=torch::TensorOptions().dtype(torch::kFloat64).device(device);
@@ -320,94 +322,124 @@ int main() {
     auto P0=torch::eye(Nx, opts)*process_noise_variance; //P0 noise
     auto u0 = torch::sin(2.0 * M_PI * x / L);
 
-    std::cout << "before kf declare\n";
     KalmanFilter kf(Nx, Nz, F,H, 
 		Q, R, P0, u0, device);
-    kf.initialize(u0, P0);
 
-    std::cout << "before enkf declare\n";
     EnsembleKalmanFilter enkf(N, Nx, Nz, dynamics_model, obs_model, 
 		Q, R, device);
 
-    auto u_true = torch::sin(2.0 * M_PI * x / L);
+    auto cov_kf_previous=kf.get_covariance();
+    auto mean_kf_previous=u0;
 
-    auto u0_guess = torch::sin(2.0 * M_PI * x / L)+
-	    torch::randn({Nx},opts)*process_noise_sd;  // u0 noise
+    torch::Tensor outer_ensemble = torch::zeros({N_realization,Nx},opts);
 
-    std::cout << "before enkf.init\n";
-    enkf.initialize(u0_guess, P0);
+    for (int i_outer=0;i_outer<N_realization;i_outer++) {
 
-    std::cout << "before loop\n";
+     auto u_true = torch::sin(2.0 * M_PI * x / L);
+     auto u_true_noise = u_true+
+      torch::randn({Nx},opts)*process_noise_sd;  // u0 noise
+     auto z = torch::matmul(H, u_true_noise);
+     z = z + torch::randn({Nz},opts)*noise_sd;
 
-    // Run simulation loop
-    for (int n = 0; n < Nt; ++n) {
+     auto u0_guess=u_true;
+     enkf.initialize(u0_guess, P0);
+     kf.initialize(u_true_noise, P0);
 
-     u_true = torch::matmul(F, u_true);
+     // Run simulation loop
+     for (int n = 0; n < Nt; ++n) {
 
-     auto opts=torch::TensorOptions().dtype(torch::kFloat64).device(device);
-     auto z = u_true + torch::randn({Nz}, opts) * noise_sd;
-     auto z_enkf = torch::matmul(H, z);
+      auto opts=torch::TensorOptions().dtype(torch::kFloat64).device(device);
 
-     enkf.predict(alpha,n);
-     enkf.update(z_enkf);
+      u_true = torch::matmul(F, u_true);
+      u_true_noise = torch::matmul(F, u_true_noise)+
+       torch::randn({Nx},opts)*process_noise_sd;
+      auto z = torch::matmul(H, u_true_noise);
+      auto z_enkf = torch::matmul(H, u_true_noise);
+      z = z + torch::randn({Nz},opts)*noise_sd;
 
-     auto truth = u_true.cpu();
-     double cur_time=(n+1)*dt;
-     auto x_shift_inner = 
+      enkf.predict(alpha,n);
+      enkf.update(z_enkf);
+
+      auto truth = u_true.cpu();
+      double cur_time=(n+1)*dt;
+      auto x_shift_inner = 
 	torch::linspace(-0.5*L-c*cur_time,0.5*L-c*cur_time, 
 			Nx,torch::kFloat64).to(device);
-     auto u_exact=torch::sin(2.0 * M_PI * x_shift_inner / L);
-     auto abs_error_truth=u_exact-truth;
-     auto abs_error_norm_truth = torch::mean(torch::square(abs_error_truth));
-     abs_error_norm_truth=torch::sqrt(abs_error_norm_truth);
-     std::cout << "n " << n 
+      auto u_exact=torch::sin(2.0 * M_PI * x_shift_inner / L);
+      auto abs_error_truth=u_exact-truth;
+      auto abs_error_norm_truth = torch::mean(torch::square(abs_error_truth));
+      abs_error_norm_truth=torch::sqrt(abs_error_norm_truth);
+      std::cout << "n " << n 
             << " | abs_error_norm_truth: " << abs_error_norm_truth << '\n';
 
 
-     auto u_pred_kf=kf.predict(alpha,n);
-     auto est_kf=kf.update(z);
-     auto est_cov_kf=kf.get_covariance().cpu();
-     auto abs_error_kf=est_kf-truth;
-     auto abs_error_norm_kf = torch::mean(torch::square(abs_error_kf));
-     abs_error_norm_kf=torch::sqrt(abs_error_norm_kf);
-     std::cout << "n " << n 
+      auto u_pred_kf=kf.predict(alpha,n);
+      auto est_kf=kf.update(z);
+
+      auto est_cov_kf=kf.get_covariance();
+      auto abs_error_kf=est_kf.cpu()-u_true_noise.cpu();
+      auto abs_error_norm_kf = torch::mean(torch::square(abs_error_kf));
+      abs_error_norm_kf=torch::sqrt(abs_error_norm_kf);
+      std::cout << "n " << n 
             << " | abs_error_norm_kf: " << abs_error_norm_kf << '\n';
 
 
-     auto est = enkf.get_mean().cpu();
-     auto est_cov=enkf.get_covariance().cpu();
-     auto abs_error=est-truth;
-     auto abs_error_norm = torch::mean(torch::square(abs_error));
-     abs_error_norm=torch::sqrt(abs_error_norm);
+      auto est = enkf.get_mean().cpu();
+      auto est_cov=enkf.get_covariance().cpu();
+      auto abs_error=est-u_true_noise.cpu();
+      auto abs_error_norm = torch::mean(torch::square(abs_error));
+      abs_error_norm=torch::sqrt(abs_error_norm);
 
-     std::cout << "n " << n 
+      std::cout << "n " << n 
             << " | abs_error_norm: " << abs_error_norm << '\n';
 
-     if (N>Nx) {
-      auto kl_div=kl_divergence_multivariate_gaussian(
-       est_kf,est_cov_kf,est,est_cov);
+      if (N>Nx) {
+       auto kl_div=kl_divergence_multivariate_gaussian(
+        est_kf.cpu(),est_cov_kf.cpu(),est,est_cov);
 
-      std::cout << "n " << n 
+       std::cout << "n " << n 
             << " | kl_div: " << kl_div << '\n';
-     }
+      }
 
+      if (n==Nt-1) {
 
-     if (1==0) {
-      auto kl_div_sanity1=kl_divergence_multivariate_gaussian(
-       est_kf,est_cov_kf,est_kf,est_cov_kf);
-      auto kl_div_sanity2=kl_divergence_multivariate_gaussian(
-       est,est_cov,est,est_cov);
-      auto kl_div_sanity3=kl_divergence_multivariate_gaussian(
-       est,est_cov,est_kf,est_cov_kf);
-      std::cout << "n " << n 
-             << " | kl_div_sanity1: " << kl_div_sanity1 << '\n';
-      std::cout << "n " << n 
-             << " | kl_div_sanity2: " << kl_div_sanity2 << '\n';
-      std::cout << "n " << n 
-             << " | kl_div_sanity3: " << kl_div_sanity3 << '\n';
-     }
+       outer_ensemble.index_put_({i_outer},u_true_noise);
+       if (i_outer>0) {
+        auto kl_div_sanity1=kl_divergence_multivariate_gaussian(
+          mean_kf_previous.cpu(),cov_kf_previous.cpu(),
+          est_kf.cpu(),est_cov_kf.cpu());
 
-    }
+        std::cout << "kl_div_sanity1= " << kl_div_sanity1 << '\n';
+
+        auto kl_div_sanity2=kl_divergence_multivariate_gaussian(
+          est_kf.cpu(),cov_kf_previous.cpu(),
+          est_kf.cpu(),est_cov_kf.cpu());
+
+        std::cout << "kl_div_sanity2= " << kl_div_sanity2 << '\n';
+       }
+       mean_kf_previous=est_kf;
+       cov_kf_previous=est_cov_kf;
+
+       if (i_outer==N_realization-1) {
+        auto outer_mean=outer_ensemble_.mean(0);
+        auto A_x = outer_ensemble_ - outer_ensemble_.mean(0, true);
+        auto outer_cov=torch::matmul(A_x.t(), A_x) / 
+          static_cast<double>(N_realization - 1);
+        if (N_realization>Nx) {
+         auto outer_kl_div=kl_divergence_multivariate_gaussian(
+           outer_mean.cpu(),outer_cov.cpu(),
+           est_kf.cpu(),est_cov_kf.cpu());
+
+         std::cout << "outer_kl_div= " << outer_kl_div << '\n';
+        }
+
+       } //i_outer==N_realization-1
+
+      } //n==Nt-1
+
+     } // for (int n = 0; n < Nt; ++n) 
+
+    } //for (int i_outer=0;i_outer<N_realization;i_outer++) 
 
     return 0;
 }
