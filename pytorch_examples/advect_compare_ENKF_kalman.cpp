@@ -2,6 +2,17 @@
 #include <iostream>
 #include <functional>
 
+//1. u_{0}=\hat{u}_{0}+q_{0}  q_{0}\sim N(0,P_{0})  (Aleatoric uncertainty)
+//2. u_{k}=F u_{k-1} + q_{k}  q_{k}\sim N(0,Q_{k}) k=1,\ldots,K
+//3. z_{k}=H u_{k} + r_{k}    r_{k}\sim N(0,R_{k}) k=1,\ldots,K
+//Data assimilation problem: given P_{0},\hat{u}_{0}, F,Q,R,H,z_{k}, find the best approximation to
+//u_{k}.
+//A way to compare data assimilation techniques:
+//1. run a number of "realization" tests and compare u_{k}^{approximate} to u_{k}.
+// for i=1,\ldots,N_{realization}
+//  a) "forward problem" steps 1,2,3
+//  b) using the z_{k} derived from step (a), use the filtering method (KF or ENKF or ENSF), make an
+//     approximation to u_{k}.
 
 class KalmanFilter {
 public:
@@ -259,7 +270,7 @@ int main() {
     torch::Device device(torch::cuda::is_available() ? torch::kCUDA : torch::kCPU);
     std::cout << "Running EnKF on: " << (device.is_cuda() ? "CUDA" : "CPU") << "\n\n";
 
-    const int N_realization=5000;
+    const int N_realization=10000;
     const int N = 2;   // Ensemble size
     const int Nx = 64;    // State dimension
     const int Nz = Nx;    // Observation dimension (position only)
