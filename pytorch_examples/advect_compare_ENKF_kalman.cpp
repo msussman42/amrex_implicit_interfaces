@@ -60,6 +60,8 @@ public:
 //   auto noise = torch::randn({nx_},opts); 
 //   x_ = x0.to(device_) + torch::matmul(noise, L_P0.t());
      x_ = x0.to(device_);
+     P_ = P0.to(device_);
+     PQ_ = P0.to(device_);
     }
 
     torch::Tensor predict(double alpha,int n) {
@@ -270,15 +272,15 @@ int main() {
     torch::Device device(torch::cuda::is_available() ? torch::kCUDA : torch::kCPU);
     std::cout << "Running EnKF on: " << (device.is_cuda() ? "CUDA" : "CPU") << "\n\n";
 
-    const int N_realization=10000;
+    const int N_realization=8000;
     const int N = 2;   // Ensemble size
-    const int Nx = 64;    // State dimension
+    const int Nx = 8;    // State dimension
     const int Nz = Nx;    // Observation dimension (position only)
     double L = 2.0;      // Domain length [0, L]
     double dx = L / (Nx - 1);       // Spatial step size (finite diff)
     double c = 1.0;                // Wave propagation speed
     double T = 1.0;        // Total simulation time
-    int Nt=64;
+    int Nt=8;
     double Nt_double=Nt;
     double dt = T/Nt_double;
     // Verify CFL condition
@@ -472,9 +474,12 @@ int main() {
        if (i_outer==N_realization-1) {
 
         auto outer_mean=outer_ensemble.mean(0);
-        auto A_x = outer_ensemble - outer_ensemble.mean(0, true);
-        auto outer_cov=torch::matmul(A_x.t(), A_x) / 
-          static_cast<double>(N_realization - 1);
+
+        //auto A_x = outer_ensemble - outer_ensemble.mean(0, true);
+        //auto outer_cov=torch::matmul(A_x.t(), A_x) / 
+        //static_cast<double>(N_realization - 1);
+	auto outer_cov=torch::cov(outer_ensemble.t());
+	
         if (N_realization>Nx) {
 
          auto outer_kl_div=kl_divergence_multivariate_gaussian(
@@ -482,6 +487,13 @@ int main() {
            truth,est_cov_kf_PQ.cpu());
 
          std::cout << "outer_kl_div= " << outer_kl_div << '\n';
+
+	 if (1==1) {
+ 	  std::cout << "outer_cov\n";
+	  std::cout << outer_cov << std::endl;
+ 	  std::cout << "est_cov_kf_PQ\n";
+	  std::cout << est_cov_kf_PQ << std::endl;
+	 }
 
          auto abs_error_outer=outer_mean.cpu()-truth;
          auto abs_error_outer_norm = 
@@ -491,9 +503,11 @@ int main() {
          std::cout << "abs_error_outer_norm:" << abs_error_outer_norm <<'\n';
 
          auto outer_mean_kf=outer_ensemble_kf.mean(0);
-         auto A_x_kf = outer_ensemble_kf - outer_ensemble_kf.mean(0, true);
-         auto outer_cov_kf=torch::matmul(A_x_kf.t(), A_x_kf) / 
-          static_cast<double>(N_realization - 1);
+
+         //auto A_x_kf = outer_ensemble_kf - outer_ensemble_kf.mean(0, true);
+         //auto outer_cov_kf=torch::matmul(A_x_kf.t(), A_x_kf) / 
+         //static_cast<double>(N_realization - 1);
+	 auto outer_cov_kf=torch::cov(outer_ensemble_kf.t());
 
          auto outer_kl_div_kf=kl_divergence_multivariate_gaussian(
            outer_mean.cpu(),outer_cov.cpu(),
