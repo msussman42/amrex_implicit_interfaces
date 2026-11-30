@@ -252,16 +252,17 @@ int main() {
     torch::Device device(torch::cuda::is_available() ? torch::kCUDA : torch::kCPU);
     std::cout << "Running EnKF on: " << (device.is_cuda() ? "CUDA" : "CPU") << "\n\n";
 
-    const int N_realization=2500;
-    const int N = 2500;   // Ensemble size
-    const int Nx = 200;    // State dimension
+    const int N_realization=5000;
+    const int N = 2;   // Ensemble size
+    const int Nx = 64;    // State dimension
     const int Nz = Nx;    // Observation dimension (position only)
     double L = 2.0;      // Domain length [0, L]
     double dx = L / (Nx - 1);       // Spatial step size (finite diff)
     double c = 1.0;                // Wave propagation speed
-    double T = 1.0;                // Total simulation time
-    const double dt = 0.002;
-    int Nt = static_cast<int>(T / dt);
+    double T = 1.0;        // Total simulation time
+    int Nt=64;
+    double Nt_double=Nt;
+    double dt = T/Nt_double;
     // Verify CFL condition
     double cfl = c * (dt / dx);
     std::cout << "CFL Number: " << cfl << " (Must be <= 1.0 for stability)" << std::endl;
@@ -332,6 +333,7 @@ int main() {
     auto mean_kf_previous=u0;
 
     torch::Tensor outer_ensemble = torch::zeros({N_realization,Nx},opts);
+    torch::Tensor outer_ensemble_kf = torch::zeros({N_realization,Nx},opts);
 
     for (int i_outer=0;i_outer<N_realization;i_outer++) {
 
@@ -402,8 +404,11 @@ int main() {
       }
 
       if (n==Nt-1) {
+       std::cout << "i_outer= " << i_outer << '\n';
 
        outer_ensemble.index_put_({i_outer},u_true_noise);
+       outer_ensemble_kf.index_put_({i_outer},est_kf);
+
        if (i_outer>0) {
         auto kl_div_sanity1=kl_divergence_multivariate_gaussian(
           mean_kf_previous.cpu(),cov_kf_previous.cpu(),
@@ -416,22 +421,58 @@ int main() {
           est_kf.cpu(),est_cov_kf.cpu());
 
         std::cout << "kl_div_sanity2= " << kl_div_sanity2 << '\n';
+
+        auto abs_error_sanity=mean_kf_previous.cpu()-est_kf.cpu();
+        auto abs_error_sanity_norm = 
+	  torch::mean(torch::square(abs_error_sanity));
+        abs_error_sanity_norm=torch::sqrt(abs_error_sanity_norm);
+
+        std::cout << "abs_error_sanity_norm: " << abs_error_sanity_norm <<'\n';
        }
        mean_kf_previous=est_kf;
        cov_kf_previous=est_cov_kf;
 
        if (i_outer==N_realization-1) {
-        auto outer_mean=outer_ensemble_.mean(0);
-        auto A_x = outer_ensemble_ - outer_ensemble_.mean(0, true);
+
+        auto outer_mean=outer_ensemble.mean(0);
+        auto A_x = outer_ensemble - outer_ensemble.mean(0, true);
         auto outer_cov=torch::matmul(A_x.t(), A_x) / 
           static_cast<double>(N_realization - 1);
         if (N_realization>Nx) {
+
          auto outer_kl_div=kl_divergence_multivariate_gaussian(
            outer_mean.cpu(),outer_cov.cpu(),
-           est_kf.cpu(),est_cov_kf.cpu());
+           truth,est_cov_kf.cpu());
 
          std::cout << "outer_kl_div= " << outer_kl_div << '\n';
-        }
+
+         auto abs_error_outer=outer_mean.cpu()-truth;
+         auto abs_error_outer_norm = 
+	  torch::mean(torch::square(abs_error_outer));
+         abs_error_outer_norm=torch::sqrt(abs_error_outer_norm);
+
+         std::cout << "abs_error_outer_norm:" << abs_error_outer_norm <<'\n';
+
+         auto outer_mean_kf=outer_ensemble_kf.mean(0);
+         auto A_x_kf = outer_ensemble_kf - outer_ensemble_kf.mean(0, true);
+         auto outer_cov_kf=torch::matmul(A_x_kf.t(), A_x_kf) / 
+          static_cast<double>(N_realization - 1);
+
+         auto outer_kl_div_kf=kl_divergence_multivariate_gaussian(
+           outer_mean.cpu(),outer_cov.cpu(),
+           outer_mean_kf.cpu(),outer_cov_kf.cpu());
+
+         std::cout << "outer_kl_div_kf= " << outer_kl_div_kf << '\n';
+
+         auto abs_error_outer_kf=outer_mean_kf.cpu()-truth;
+         auto abs_error_outer_norm_kf = 
+  	    torch::mean(torch::square(abs_error_outer_kf));
+         abs_error_outer_norm_kf=torch::sqrt(abs_error_outer_norm_kf);
+
+         std::cout << "abs_error_outer_norm_kf:" << 
+		 abs_error_outer_norm_kf <<'\n';
+
+        } // if (N_realization>Nx) {
 
        } //i_outer==N_realization-1
 
