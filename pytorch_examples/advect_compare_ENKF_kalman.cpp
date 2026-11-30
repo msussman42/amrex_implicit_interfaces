@@ -31,6 +31,7 @@ public:
         Q_(Q.to(device)),
         R_(R.to(device)),
         P_(P.to(device)),
+        PQ_(P.to(device)),
         x_(x0.to(device)),
         device_(device) {
         
@@ -57,6 +58,7 @@ public:
 //      auto noise = torch::randn({nx_},opts); 
 //      x_ = x_ + torch::matmul(noise, L_Q_.t());
         P_ = torch::matmul(torch::matmul(F_, P_), F_.transpose(0, 1)) + Q_;
+        PQ_ = torch::matmul(torch::matmul(F_, PQ_), F_.transpose(0, 1)) + Q_;
         return x_;
 
     }
@@ -91,9 +93,14 @@ public:
         return P_output;
     }
 
+    torch::Tensor get_covariancePQ() const {
+        auto PQ_output = PQ_;
+        return PQ_output;
+    }
+
 private:
     int nx_, nz_;
-    torch::Tensor F_,H_,Q_, R_, P_,x_,I_,L_Q_;
+    torch::Tensor F_,H_,Q_, R_, P_,x_,I_,L_Q_,PQ_;
     torch::Device device_;
 };
 
@@ -335,6 +342,11 @@ int main() {
     torch::Tensor outer_ensemble = torch::zeros({N_realization,Nx},opts);
     torch::Tensor outer_ensemble_kf = torch::zeros({N_realization,Nx},opts);
 
+    double L2_error_KF=0.0;
+    double Linf_error_KF=0.0;
+    double L2_error_ENKF=0.0;
+    double Linf_error_ENKF=0.0;
+
     for (int i_outer=0;i_outer<N_realization;i_outer++) {
 
      auto u_true = torch::sin(2.0 * M_PI * x / L);
@@ -379,6 +391,8 @@ int main() {
       auto est_kf=kf.update(z);
 
       auto est_cov_kf=kf.get_covariance();
+      auto est_cov_kf_PQ=kf.get_covariancePQ();
+
       auto abs_error_kf=est_kf.cpu()-u_true_noise.cpu();
       auto abs_error_norm_kf = torch::mean(torch::square(abs_error_kf));
       abs_error_norm_kf=torch::sqrt(abs_error_norm_kf);
@@ -405,6 +419,13 @@ int main() {
 
       if (n==Nt-1) {
        std::cout << "i_outer= " << i_outer << '\n';
+
+       L2_error_KF+=abs_error_norm_kf**2;
+       L2_error_ENKF+=abs_error_norm**2;
+       if (abs_error_norm_kf>Linf_error_KF)
+        Linf_error_KF=abs_error_norm_kf;
+       if (abs_error_norm>Linf_error_ENKF)
+        Linf_error_ENKF=abs_error_norm;
 
        outer_ensemble.index_put_({i_outer},u_true_noise);
        outer_ensemble_kf.index_put_({i_outer},est_kf);
@@ -442,7 +463,7 @@ int main() {
 
          auto outer_kl_div=kl_divergence_multivariate_gaussian(
            outer_mean.cpu(),outer_cov.cpu(),
-           truth,est_cov_kf.cpu());
+           truth,est_cov_kf_PQ.cpu());
 
          std::cout << "outer_kl_div= " << outer_kl_div << '\n';
 
@@ -473,6 +494,13 @@ int main() {
 		 abs_error_outer_norm_kf <<'\n';
 
         } // if (N_realization>Nx) {
+	  
+	std::cout << "Linf_error_KF= " << Linf_error_KF << '\n';
+	std::cout << "Linf_error_ENKF= " << Linf_error_ENKF << '\n';
+	L2_error_KF=torch::sqrt(L2_error_KF/N_realization);
+	L2_error_ENKF=torch::sqrt(L2_error_ENKF/N_realization);
+	std::cout << "L2_error_KF= " << L2_error_KF << '\n';
+	std::cout << "L2_error_ENKF= " << L2_error_ENKF << '\n';
 
        } //i_outer==N_realization-1
 
