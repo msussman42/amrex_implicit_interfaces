@@ -420,12 +420,17 @@ int main() {
       if (n==Nt-1) {
        std::cout << "i_outer= " << i_outer << '\n';
 
-       L2_error_KF+=abs_error_norm_kf**2;
-       L2_error_ENKF+=abs_error_norm**2;
-       if (abs_error_norm_kf>Linf_error_KF)
-        Linf_error_KF=abs_error_norm_kf;
-       if (abs_error_norm>Linf_error_ENKF)
-        Linf_error_ENKF=abs_error_norm;
+       double local_error=abs_error_norm_kf.item<double>();
+
+       L2_error_KF=L2_error_KF+local_error*local_error;
+       if (local_error>Linf_error_KF)
+        Linf_error_KF=local_error;
+
+       local_error=abs_error_norm.item<double>();
+
+       L2_error_ENKF=L2_error_ENKF+local_error*local_error;
+       if (local_error>Linf_error_ENKF)
+        Linf_error_ENKF=local_error;
 
        outer_ensemble.index_put_({i_outer},u_true_noise);
        outer_ensemble_kf.index_put_({i_outer},est_kf);
@@ -497,8 +502,8 @@ int main() {
 	  
 	std::cout << "Linf_error_KF= " << Linf_error_KF << '\n';
 	std::cout << "Linf_error_ENKF= " << Linf_error_ENKF << '\n';
-	L2_error_KF=torch::sqrt(L2_error_KF/N_realization);
-	L2_error_ENKF=torch::sqrt(L2_error_ENKF/N_realization);
+	L2_error_KF=std::sqrt(L2_error_KF/N_realization);
+	L2_error_ENKF=std::sqrt(L2_error_ENKF/N_realization);
 	std::cout << "L2_error_KF= " << L2_error_KF << '\n';
 	std::cout << "L2_error_ENKF= " << L2_error_ENKF << '\n';
 
