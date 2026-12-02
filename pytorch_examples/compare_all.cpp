@@ -237,24 +237,31 @@ public:
 	torch::Tensor&, /* u */
 	double,  /* alpha */
 	int)>;   /* n */
-    using ObsFn = std::function<torch::Tensor(torch::Tensor&)>;
+    using ObsFn = std::function<torch::Tensor(
+        torch::Tensor&)>; /* u */
+    using ObsJacFn = std::function<torch::Tensor(
+        torch::Tensor&)>; /* u */
 
     EnsembleScoreFilter(
+        double stiffness_parameter,
         double eps_alpha,
         int ensemble_size,
         int state_dim,
         int obs_dim,
         DynamicsFn f,
         ObsFn h,
+        ObsJacFn hJac,
         torch::Tensor Q,
         torch::Tensor R,
         torch::Device device = torch::kCPU
-    ) : eps_alpha_(eps_alpha),
+    ) : stiffness_parameter_(stiffness_parameter),
+        eps_alpha_(eps_alpha),
         N_(ensemble_size),
         nx_(state_dim),
         nz_(obs_dim),
         f_(std::move(f)),
         h_(std::move(h)),
+        hJac_(std::move(hJac)),
         Q_(Q.to(device)),
         R_(R.to(device)),
         device_(device) {
@@ -339,9 +346,16 @@ public:
      auto x_mean = ensemble_.mean(0, /*keepdim=*/true); // [1, nx]
      auto z_mean = Z_ens.mean(0, /*keepdim=*/true);     // [1, nz]
 
+      //stiffness_parameter * dt < 1
+      //dt<1/stiffness_parameter
      int time_steps=100;
      double r_time_steps=time_steps;
-     double dt=1.0/r_time_steps; 
+     double dt=1.0/r_time_steps;
+     while (dt>1.0/stiffness_parameter_) {
+      dt=0.5*dt;
+      time_steps=time_steps*2;
+      r_time_steps=r_time_steps*2.0;
+     } 
 
      auto xt=torch::randn({N_, nx_},opts);
      double t=1.0;
@@ -350,18 +364,30 @@ public:
       double alpha_t=alpha_fun(t);
       double sigma2_t = sigma2_fun(t);
       double diffuse = diffuse_fun(t);
-       // assume h(x)=x so that grad_x log P(x) has h'(x)=identity.
-      auto Z_score=h_(xt);
-      auto y=Z_score-z_dev.unsqueeze(0);
-       //score_x=-y * R^{-1}
+      auto Z_score=h_(xt); //Z_score N_ x nz 
+      auto J_score=hJac_(xt); //J_score dimensions: N_ x nz x nx
+      auto y=Z_score-z_dev.unsqueeze(0); //y dimensions: N_ x nz
+       //R_ is nz x nz
+       //y.transpose(0,1) is nz x N_ (multiple RHS)
+       //R^{-1}y.transpose is nz x N_
+       //(R^{-1}y.transpose).transpose is N_ x nz
+       //score_x is N_ x nz
       auto score_x=-torch::linalg_solve(R_,y.transpose(0,1)).transpose(0,1);
+       //J_score.transpose(1,2) is N_ x nx x nz
+       //score_x.unsqueeze(-1) is N_ x nz x 1
+       //jacobian_score_x is N_ x nx
+      auto jacobian_score_x=torch::matmul(J_score.transpose(1,2),
+       score_x.unsqueeze(-1)).squeeze(-1); 
       double tau=g_tau(t);
-      score_x=diffuse*diffuse*tau*score_x;
+
+       //jacobian_score_x is N_ x nx
+      jacobian_score_x=diffuse*diffuse*tau*jacobian_score_x;
 
       auto xt_diff=diffuse*diffuse*(1.0/sigma2_t)*(xt-alpha_t*ensemble_);
       auto xt_drift=drift_fun(t)*xt;
 
-      auto score_forcing=xt_drift+xt_diff-score_x;
+       //jacobian_score_x is N_ x nx
+      auto score_forcing=xt_drift+xt_diff-jacobian_score_x;
       auto random_walk=std::sqrt(dt)*diffuse*torch::randn({N_,nx_},opts);
       auto xt_update=xt-dt*score_forcing+random_walk;
       xt=xt_update;
