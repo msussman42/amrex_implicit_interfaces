@@ -507,6 +507,12 @@ int main() {
      return x_obs;
     };
 
+     //dimensions: N_ x nz x nx
+    auto obs_Jac_model = [](torch::Tensor& x) {
+     auto x_obs = x.clone();
+     return x_obs;
+    };
+
     double noise_variance=0.01;
     double noise_sd=std::sqrt(noise_variance);
 

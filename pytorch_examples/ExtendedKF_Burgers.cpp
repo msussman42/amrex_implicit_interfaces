@@ -4,6 +4,8 @@
 #include <cmath>
 
 // newer method: Unscented KF
+// linearize then discretize vs discretize then linearize?
+// "if" statements? sparse matrix?
 // 1D Viscous Burgers' Equation: u_t + u * u_x = nu * u_xx (Periodic BCs)
 torch::Tensor burgers_step(const torch::Tensor& u, double dt, double dx, double nu) {
     // Periodic shifts using torch::roll
