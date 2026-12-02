@@ -361,6 +361,12 @@ public:
      double t=1.0;
      for (int i=0;i<time_steps;i++) {
 
+	//observation noise is drawn from N(z,\Sigma_{k})
+	//P(x)=(1/|\Sigma|^{d})exp(-(1/2)(h(x)-z)^{T}\Sigma^{-1}(h(x)-z))
+	//log liklihood function
+	//log P(x)=log(1/|\Sigma|^{d})-(1/2)(h(x)-z)^{T}\Sigma^{-1}(h(x)-z)
+	//grad_x log(P(x))=grad_h log(P(x)) \frac{\partial h(x)}{\partial x}=
+	//-(\Sigma^{-1}(h(x)-z))^{T}\frac{\partial h(x)}{\partial x}
       double alpha_t=alpha_fun(t);
       double sigma2_t = sigma2_fun(t);
       double diffuse = diffuse_fun(t);
@@ -508,9 +514,14 @@ int main() {
     };
 
      //dimensions: N_ x nz x nx
-    auto obs_Jac_model = [](torch::Tensor& x) {
-     auto x_obs = x.clone();
-     return x_obs;
+    torch::Tensor obs_Jac_model = [](torch::Tensor& x) {
+
+     torch::IntArrayRef shape=x.sizes();
+     int64_t N=shape[0];
+     int64_t nz=shape[1];
+     int64_t nx=shape[1];
+     torch::Tensor x_obj_Jac=torch::eye(nx,x.options()).unsqueeze(0).expand({N,nz,nx});
+     return x_obs_Jac;
     };
 
     double noise_variance=0.01;

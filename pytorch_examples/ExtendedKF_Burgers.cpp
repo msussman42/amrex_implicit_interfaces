@@ -4,6 +4,10 @@
 #include <cmath>
 
 // newer method: Unscented KF
+// Kalman filter problem:
+// x_{k+1}=F x_{k} + w
+// z_{k+1}=Hx_{k+1} + r
+// boundary conditions? initial conditions?
 // linearize then discretize vs discretize then linearize?
 // "if" statements? sparse matrix?
 // 1D Viscous Burgers' Equation: u_t + u * u_x = nu * u_xx (Periodic BCs)
@@ -17,6 +21,15 @@ torch::Tensor burgers_step(const torch::Tensor& u, double dt, double dx, double 
 
     // Conservative flux form for advection: -0.5 * (u^2)_x using central diff
     // (For strong shocks, replace with Godunov or Lax-Friedrichs flux)
+    // Lax Friedrichs:
+    // (u^{n+1}_{m} -(u^{n}_{m-1}+u^{n}_{m+1})/2)/dt + 
+    //    (f(u^{n}_{m+1})-f(u^{n}_{m-1}))/(2 dx)=0
+    // (u^{n+1}_{m} -(u^{n}_{m-1}-2 u^{n}_{m}+u^{n}_{m+1})/2-u^{n}_{m})/dt + 
+    //    (f(u^{n}_{m+1})-f(u^{n}_{m-1}))/(2 dx)=0
+    // (u^{n+1}_{m}-u^{n}_{m})/dt + (flux difference)=(u^{n}_{m-1}-2 u^{n}_{m}+u^{n}_{m+1})/(2 dt)=
+    // (dx^{2}/dt)*(u^{n}_{m-1}-2 u^{n}_{m}+u^{n}_{m+1})
+    // RHS \approx (dx^{2}/dt)\Delta u
+    // stable if |u dt|<=dx
     auto flux = 0.5 * u * u;
     auto flux_right = torch::roll(flux, -1, 0);
     auto flux_left  = torch::roll(flux,  1, 0);
