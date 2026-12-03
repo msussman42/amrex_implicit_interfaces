@@ -397,14 +397,25 @@ c        xcfd_offset=0.19d0-xcalibrate
         N=512
         dx=(xhi-xlo)/N
 
-        max_iter_xgap=11
-        xgap_start=0.0d0
-        xgap_end=10*xhi/128.0
+        if (1.eq.0) then
+         max_iter_xgap=11
+         xgap_start=0.0d0
+         xgap_end=10*xhi/128.0
+        else
+         max_iter_xgap=1
+         xgap_start=0.00977d0
+         xgap_end=xgap_start
+        endif
 
         do iter_xgap=0,max_iter_xgap-1
-         xgap=xgap_start+
-     &    (xgap_end-xgap_start)*
-     &     iter_xgap/(max_iter_xgap-1)
+
+         if (iter_xgap.eq.0) then
+          xgap=xgap_start
+         else
+          xgap=xgap_start+
+     &     (xgap_end-xgap_start)*
+     &      iter_xgap/(max_iter_xgap-1)
+         endif
 
 !        xgap=2.0d0*xhi/128.0
 
@@ -683,8 +694,10 @@ c See H. Hu and Z. Jin
      &             (xint.lt.xstop))
           dt=tstop/256.0
           time=time+dt
-          xint=2.0*c*sqrt(alpha*(time+tcalibrate))
-          write(12,*) time,xint+xcfd_offset
+          if (time.ge.tgap) then
+           xint=2.0*c*sqrt(alpha*(time+tcalibrate))
+           write(12,*) time-tgap,xint+xcfd_offset-xgap
+          endif
          enddo
          close(12)  
          print *,"interface file is: interface"
