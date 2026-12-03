@@ -8,6 +8,12 @@
 // x_{k+1}=F x_{k} + w
 // z_{k+1}=Hx_{k+1} + r
 // boundary conditions? initial conditions?
+//   i) for initial conditions, make the associated initial distribution
+//   function correspond to a delta function: mean=0 variance=0
+//   ii) for boundary conditions:
+//      iia) Fx=x at the wall.
+//      iib) the associated process and observation noise is also drawn
+//           from a delta function.
 // linearize then discretize vs discretize then linearize?
 // "if" statements? sparse matrix?
 // 1D Viscous Burgers' Equation: u_t + u * u_x = nu * u_xx (Periodic BCs)
