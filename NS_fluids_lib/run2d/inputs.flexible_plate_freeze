@@ -18,8 +18,9 @@
 #  just above section 2.2: droplet diameter=2.5mm=0.25cm
 #  The most accessible cases: (see stefan.f)
 #  V0=3.13 m/s
-#  deltat=-28.8, -36.3, -43.0
+#  deltat=-29.0, -36.0, -43.0
 #  Dm/Do=4.0,3.96,3.92
+#  freezing time=76.0, 70.0, 78.0
 max_step  = 999999   # maximum timestep 
 stop_time=10000.0
 #max_cpu_time=180.0

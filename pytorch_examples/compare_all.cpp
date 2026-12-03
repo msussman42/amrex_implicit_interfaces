@@ -288,16 +288,18 @@ public:
 
     double drift_fun(double t) {
 
+      // drift_fun=d_(log_alpha)/dt
      double alpha_t = alpha_fun(t);
-     double f_t = -(1.0-eps_alpha) / alpha_t;
+     double f_t = -(1.0-eps_alpha_) / alpha_t;
      return f_t;
 
     }
 
     double g_sq(double t) {
 
+      //sigma2_fun \equiv cond_sigma_sq
      double d_sigma_sq_dt = 1.0;
-     double g2 = d_sigma_sq_dt - 2*f(t)*sigma2_fun(t);
+     double g2 = d_sigma_sq_dt - 2*drift_fun(t)*sigma2_fun(t);
      return g2;
 
     }
@@ -414,10 +416,12 @@ public:
     }
 
 private:
+    double stiffness_parameter_;
     double eps_alpha_;
     int N_, nx_, nz_;
     DynamicsFn f_;
     ObsFn h_;
+    ObsJacFn hJac_;
     torch::Tensor Q_, R_, L_Q_, L_R_;
     torch::Tensor ensemble_;
     torch::Device device_;
@@ -466,7 +470,8 @@ int main() {
 
     // Select GPU if available
     torch::Device device(torch::cuda::is_available() ? torch::kCUDA : torch::kCPU);
-    std::cout << "Running EnKF on: " << (device.is_cuda() ? "CUDA" : "CPU") << "\n\n";
+    std::cout << "Running KF,EnSF,EnKF on: " << 
+      (device.is_cuda() ? "CUDA" : "CPU") << "\n\n";
 
     const int N_realization=8000;
     const int N = 2;   // Ensemble size
@@ -514,13 +519,14 @@ int main() {
     };
 
      //dimensions: N_ x nz x nx
-    torch::Tensor obs_Jac_model = [](torch::Tensor& x) {
+    auto obs_Jac_model = [](torch::Tensor& x) {
 
      torch::IntArrayRef shape=x.sizes();
      int64_t N=shape[0];
      int64_t nz=shape[1];
      int64_t nx=shape[1];
-     torch::Tensor x_obj_Jac=torch::eye(nx,x.options()).unsqueeze(0).expand({N,nz,nx});
+     auto x_obs_Jac=
+	  torch::eye(nx,x.options()).unsqueeze(0).expand({N,nz,nx});
      return x_obs_Jac;
     };
 
@@ -556,6 +562,14 @@ int main() {
     EnsembleKalmanFilter enkf(N, Nx, Nz, dynamics_model, obs_model, 
 		Q, R, device);
 
+    double eps_alpha=0.05;
+    double stiffness_parameter=(1.0/(eps_alpha*noise_variance));
+
+    EnsembleScoreFilter ensf(stiffness_parameter,eps_alpha,
+      N, Nx, Nz, 
+      dynamics_model, obs_model, obs_Jac_model,
+      Q, R, device);
+
     auto cov_kf_previous=kf.get_covariance();
     auto mean_kf_previous=u0;
 
@@ -566,6 +580,8 @@ int main() {
     double Linf_error_KF=0.0;
     double L2_error_ENKF=0.0;
     double Linf_error_ENKF=0.0;
+    double L2_error_ENSF=0.0;
+    double Linf_error_ENSF=0.0;
 
     for (int i_outer=0;i_outer<N_realization;i_outer++) {
 
@@ -577,6 +593,7 @@ int main() {
 
      auto u0_guess=u_true;
      enkf.initialize(u0_guess, P0);
+     ensf.initialize(u0_guess, P0);
      kf.initialize(u_true_noise, P0);
 
      // Run simulation loop
@@ -593,6 +610,9 @@ int main() {
 
       enkf.predict(alpha,n);
       enkf.update(z_enkf);
+
+      ensf.predict(alpha,n);
+      ensf.update(z_enkf);
 
       auto truth = u_true.cpu();
       double cur_time=(n+1)*dt;
@@ -620,21 +640,37 @@ int main() {
             << " | abs_error_norm_kf: " << abs_error_norm_kf << '\n';
 
 
-      auto est = enkf.get_mean().cpu();
-      auto est_cov=enkf.get_covariance().cpu();
-      auto abs_error=est-u_true_noise.cpu();
-      auto abs_error_norm = torch::mean(torch::square(abs_error));
-      abs_error_norm=torch::sqrt(abs_error_norm);
+      auto est_enkf = enkf.get_mean().cpu();
+      auto est_enkf_cov=enkf.get_covariance().cpu();
+      auto abs_enkf_error=est_enkf-u_true_noise.cpu();
+      auto abs_error_norm_enkf = torch::mean(torch::square(abs_enkf_error));
+      abs_error_norm_enkf=torch::sqrt(abs_error_norm_enkf);
 
       std::cout << "n " << n 
-            << " | abs_error_norm: " << abs_error_norm << '\n';
+            << " | abs_error_norm_enkf: " << abs_error_norm_enkf << '\n';
+
+      auto est_ensf = ensf.get_mean().cpu();
+      auto est_ensf_cov=ensf.get_covariance().cpu();
+      auto abs_ensf_error=est_ensf-u_true_noise.cpu();
+      auto abs_error_norm_ensf = torch::mean(torch::square(abs_ensf_error));
+      abs_error_norm_ensf=torch::sqrt(abs_error_norm_ensf);
+
+      std::cout << "n " << n 
+            << " | abs_error_norm_ensf: " << abs_error_norm_ensf << '\n';
+
+
+
 
       if (N>Nx) {
-       auto kl_div=kl_divergence_multivariate_gaussian(
-        est_kf.cpu(),est_cov_kf.cpu(),est,est_cov);
-
+       auto kl_div_kf_enkf=kl_divergence_multivariate_gaussian(
+        est_kf.cpu(),est_cov_kf.cpu(),est_enkf,est_enkf_cov);
        std::cout << "n " << n 
-            << " | kl_div: " << kl_div << '\n';
+            << " | kl_div_kf_enkf: " << kl_div_kf_enkf << '\n';
+
+       auto kl_div_kf_ensf=kl_divergence_multivariate_gaussian(
+        est_kf.cpu(),est_cov_kf.cpu(),est_ensf,est_ensf_cov);
+       std::cout << "n " << n 
+            << " | kl_div_kf_ensf: " << kl_div_kf_ensf << '\n';
       }
 
       if (n==Nt-1) {
@@ -646,11 +682,17 @@ int main() {
        if (local_error>Linf_error_KF)
         Linf_error_KF=local_error;
 
-       local_error=abs_error_norm.item<double>();
+       local_error=abs_error_norm_enkf.item<double>();
 
        L2_error_ENKF=L2_error_ENKF+local_error*local_error;
        if (local_error>Linf_error_ENKF)
         Linf_error_ENKF=local_error;
+
+       local_error=abs_error_norm_ensf.item<double>();
+
+       L2_error_ENSF=L2_error_ENSF+local_error*local_error;
+       if (local_error>Linf_error_ENSF)
+        Linf_error_ENSF=local_error;
 
        outer_ensemble.index_put_({i_outer},u_true_noise);
        outer_ensemble_kf.index_put_({i_outer},est_kf);
@@ -734,10 +776,13 @@ int main() {
 	  
 	std::cout << "Linf_error_KF= " << Linf_error_KF << '\n';
 	std::cout << "Linf_error_ENKF= " << Linf_error_ENKF << '\n';
+	std::cout << "Linf_error_ENSF= " << Linf_error_ENSF << '\n';
 	L2_error_KF=std::sqrt(L2_error_KF/N_realization);
 	L2_error_ENKF=std::sqrt(L2_error_ENKF/N_realization);
+	L2_error_ENSF=std::sqrt(L2_error_ENSF/N_realization);
 	std::cout << "L2_error_KF= " << L2_error_KF << '\n';
 	std::cout << "L2_error_ENKF= " << L2_error_ENKF << '\n';
+	std::cout << "L2_error_ENSF= " << L2_error_ENSF << '\n';
 
        } //i_outer==N_realization-1
 
