@@ -298,7 +298,7 @@ public:
     //cond_sigma_sq
     double sigma2_fun(double t) {
 
-     return t;
+     return t+eps_alpha_*(1.0-t);
 
     }
 
@@ -317,6 +317,7 @@ public:
 
       //sigma2_fun \equiv cond_sigma_sq
      double d_sigma_sq_dt = 1.0;
+      //drift_fun = -(1.0-eps_alpha_) / alpha_t;
      double g2 = d_sigma_sq_dt - 2.0*drift_fun(t)*sigma2_fun(t);
      return g2;
 
@@ -423,7 +424,7 @@ public:
 	//-(\Sigma^{-1}(h(x)-z))^{T}\frac{\partial h(x)}{\partial x}
       double alpha_t=alpha_fun(t);
       double sigma2_t = sigma2_fun(t);
-      double diffuse = diffuse_fun(t);
+      double diffuse = diffuse_fun(t); //std::sqrt(g_sq(t))  "singular" when t=1
       auto Z_score=xt; //Z_score N_ x nz 
       auto y=Z_score-z_dev.unsqueeze(0); //y dimensions: N_ x nz
        //R_ is nz x nz
@@ -435,6 +436,7 @@ public:
       double tau=g_tau(t);
       score_x=diffuse*diffuse*tau*score_x;
 
+       //(1/sigma2_t) is "singular" when sigma2_t=0; i.e. t=0
       auto xt_diff=diffuse*diffuse*(1.0/sigma2_t)*(xt-alpha_t*ensemble_);
       auto xt_drift=drift_fun(t)*xt;
 
@@ -448,7 +450,7 @@ public:
      } //for (int i=0;i<time_steps_;i++) 
 
      ensemble_ = xt; // [N, nx]
-    }
+    } //end subroutine update_without_H
 
 
 
