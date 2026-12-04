@@ -269,23 +269,40 @@ public:
         // Precompute Cholesky factors for sampling Gaussian process & measurement noise
         L_Q_ = torch::linalg_cholesky(Q_);
         L_R_ = torch::linalg_cholesky(R_);
+
+        //stiffness_parameter_ * dt_ < 1
+        //dt_<1/stiffness_parameter_
+        time_steps_=100;
+        r_time_steps_=time_steps_;
+        dt_=1.0/r_time_steps_;
+        while (dt_>1.0/stiffness_parameter_) {
+         dt_=0.5*dt_;
+         time_steps_=time_steps_*2;
+         r_time_steps_=r_time_steps_*2.0;
+        } 
+	std::cout << "ENSF time_steps_,dt_ " << time_steps_ << ' ' <<
+		dt_ << std::endl;
     }
 
     double g_tau(double t) {
      return 1.0-t;
     }
 
+     //cond_alpha
     double alpha_fun(double t) {
     
      return 1.0-(1.0-eps_alpha_)*t;
 
     }
+
+    //cond_sigma_sq
     double sigma2_fun(double t) {
 
      return t;
 
     }
 
+    //f(t)
     double drift_fun(double t) {
 
       // drift_fun=d_(log_alpha)/dt
@@ -299,11 +316,12 @@ public:
 
       //sigma2_fun \equiv cond_sigma_sq
      double d_sigma_sq_dt = 1.0;
-     double g2 = d_sigma_sq_dt - 2*drift_fun(t)*sigma2_fun(t);
+     double g2 = d_sigma_sq_dt - 2.0*drift_fun(t)*sigma2_fun(t);
      return g2;
 
     }
 
+    //g(t)
     double diffuse_fun(double t) {
 
      return std::sqrt(g_sq(t));
@@ -344,24 +362,9 @@ public:
       // 1. Map ensemble into observation space: [N, nz]
      auto Z_ens = h_(ensemble_);
 
-      // 2. Compute ensemble means
-     auto x_mean = ensemble_.mean(0, /*keepdim=*/true); // [1, nx]
-     auto z_mean = Z_ens.mean(0, /*keepdim=*/true);     // [1, nz]
-
-      //stiffness_parameter * dt < 1
-      //dt<1/stiffness_parameter
-     int time_steps=100;
-     double r_time_steps=time_steps;
-     double dt=1.0/r_time_steps;
-     while (dt>1.0/stiffness_parameter_) {
-      dt=0.5*dt;
-      time_steps=time_steps*2;
-      r_time_steps=r_time_steps*2.0;
-     } 
-
      auto xt=torch::randn({N_, nx_},opts);
      double t=1.0;
-     for (int i=0;i<time_steps;i++) {
+     for (int i=0;i<time_steps_;i++) {
 
 	//observation noise is drawn from N(z,\Sigma_{k})
 	//P(x)=(1/|\Sigma|^{d})exp(-(1/2)(h(x)-z)^{T}\Sigma^{-1}(h(x)-z))
@@ -396,12 +399,12 @@ public:
 
        //jacobian_score_x is N_ x nx
       auto score_forcing=xt_drift+xt_diff-jacobian_score_x;
-      auto random_walk=std::sqrt(dt)*diffuse*torch::randn({N_,nx_},opts);
-      auto xt_update=xt-dt*score_forcing+random_walk;
+      auto random_walk=std::sqrt(dt_)*diffuse*torch::randn({N_,nx_},opts);
+      auto xt_update=xt-dt_*score_forcing+random_walk;
       xt=xt_update;
    
-      t=t-dt;
-     } //for (int i=0;i<time_steps;i++) 
+      t=t-dt_;
+     } //for (int i=0;i<time_steps_;i++) 
 
      ensemble_ = xt; // [N, nx]
     }
@@ -417,6 +420,9 @@ public:
 
 private:
     double stiffness_parameter_;
+    double r_time_steps_;
+    int time_steps_;
+    double dt_;
     double eps_alpha_;
     int N_, nx_, nz_;
     DynamicsFn f_;
@@ -473,15 +479,15 @@ int main() {
     std::cout << "Running KF,EnSF,EnKF on: " << 
       (device.is_cuda() ? "CUDA" : "CPU") << "\n\n";
 
-    const int N_realization=8000;
-    const int N = 2;   // Ensemble size
-    const int Nx = 8;    // State dimension
+    const int N_realization=50;
+    const int N = 200;   // Ensemble size
+    const int Nx = 32;    // State dimension
     const int Nz = Nx;    // Observation dimension (position only)
+    int Nt=32;
     double L = 2.0;      // Domain length [0, L]
     double dx = L / (Nx - 1);       // Spatial step size (finite diff)
     double c = 1.0;                // Wave propagation speed
     double T = 1.0;        // Total simulation time
-    int Nt=8;
     double Nt_double=Nt;
     double dt = T/Nt_double;
     // Verify CFL condition

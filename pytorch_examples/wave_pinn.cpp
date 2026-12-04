@@ -7,6 +7,7 @@
 
 // 1. Define a Dynamic MLP that builds layers based on a dynamic vector configuration
 struct WavePINN : torch::nn::Module {
+
     torch::nn::Sequential network;
 
     WavePINN(const std::vector<int64_t>& layers) {
