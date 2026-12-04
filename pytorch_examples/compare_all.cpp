@@ -525,7 +525,7 @@ int main() {
     std::cout << "Running KF,EnSF,EnKF on: " << 
       (device.is_cuda() ? "CUDA" : "CPU") << "\n\n";
 
-    const int N_realization=50;
+    const int N_realization=2;
     const int N = 200;   // Ensemble size
     const int Nx = 32;    // State dimension
     const int Nz = Nx;    // Observation dimension (position only)
@@ -664,8 +664,8 @@ int main() {
       enkf.update(z_enkf);
 
       ensf.predict(alpha,n);
-//    ensf.update(z_enkf);
-      ensf.update_without_H(z_enkf,noise_sd);
+      ensf.update(z_enkf);
+//    ensf.update_without_H(z_enkf,noise_sd);
 
       auto truth = u_true.cpu();
       double cur_time=(n+1)*dt;
