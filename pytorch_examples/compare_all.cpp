@@ -306,6 +306,7 @@ public:
     double drift_fun(double t) {
 
       // drift_fun=d_(log_alpha)/dt
+      // alpha_fun=1.0-(1.0-eps_alpha_)*t;
      double alpha_t = alpha_fun(t);
      double f_t = -(1.0-eps_alpha_) / alpha_t;
      return f_t;
