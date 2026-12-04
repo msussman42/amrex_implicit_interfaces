@@ -353,14 +353,10 @@ public:
         ensemble_ = ensemble_ + w;
     }
 
-    // Analysis (Update) Step using Perturbed Observations
     void update(const torch::Tensor& z) {
 
      auto opts=torch::TensorOptions().dtype(torch::kFloat64).device(device_);
      auto z_dev = z.to(device_); // [nz]
-
-      // 1. Map ensemble into observation space: [N, nz]
-     auto Z_ens = h_(ensemble_);
 
      auto xt=torch::randn({N_, nx_},opts);
      double t=1.0;
@@ -408,6 +404,53 @@ public:
 
      ensemble_ = xt; // [N, nx]
     }
+
+    void update_without_H(const torch::Tensor& z,double noise_sd) {
+
+     auto opts=torch::TensorOptions().dtype(torch::kFloat64).device(device_);
+     auto z_dev = z.to(device_); // [nz]
+
+     auto xt=torch::randn({N_, nx_},opts);
+     double t=1.0;
+     for (int i=0;i<time_steps_;i++) {
+
+	//observation noise is drawn from N(z,\Sigma_{k})
+	//P(x)=(1/|\Sigma|^{d})exp(-(1/2)(h(x)-z)^{T}\Sigma^{-1}(h(x)-z))
+	//log liklihood function
+	//log P(x)=log(1/|\Sigma|^{d})-(1/2)(h(x)-z)^{T}\Sigma^{-1}(h(x)-z)
+	//grad_x log(P(x))=grad_h log(P(x)) \frac{\partial h(x)}{\partial x}=
+	//-(\Sigma^{-1}(h(x)-z))^{T}\frac{\partial h(x)}{\partial x}
+      double alpha_t=alpha_fun(t);
+      double sigma2_t = sigma2_fun(t);
+      double diffuse = diffuse_fun(t);
+      auto Z_score=xt; //Z_score N_ x nz 
+      auto y=Z_score-z_dev.unsqueeze(0); //y dimensions: N_ x nz
+       //R_ is nz x nz
+       //y.transpose(0,1) is nz x N_ (multiple RHS)
+       //R^{-1}y.transpose is nz x N_
+       //(R^{-1}y.transpose).transpose is N_ x nz
+       //score_x is N_ x nz
+      auto score_x=-(1.0/(noise_sd*noise_sd))*y;
+      double tau=g_tau(t);
+      score_x=diffuse*diffuse*tau*score_x;
+
+      auto xt_diff=diffuse*diffuse*(1.0/sigma2_t)*(xt-alpha_t*ensemble_);
+      auto xt_drift=drift_fun(t)*xt;
+
+       //jacobian_score_x is N_ x nx
+      auto score_forcing=xt_drift+xt_diff-score_x;
+      auto random_walk=std::sqrt(dt_)*diffuse*torch::randn({N_,nx_},opts);
+      auto xt_update=xt-dt_*score_forcing+random_walk;
+      xt=xt_update;
+   
+      t=t-dt_;
+     } //for (int i=0;i<time_steps_;i++) 
+
+     ensemble_ = xt; // [N, nx]
+    }
+
+
+
 
     torch::Tensor get_mean() const {
         return ensemble_.mean(0);
@@ -618,7 +661,8 @@ int main() {
       enkf.update(z_enkf);
 
       ensf.predict(alpha,n);
-      ensf.update(z_enkf);
+//    ensf.update(z_enkf);
+      ensf.update_without_H(z_enkf,noise_sd);
 
       auto truth = u_true.cpu();
       double cur_time=(n+1)*dt;
