@@ -2932,9 +2932,7 @@ stop
       call SUB_gravity_vector(xI,time,gravity_vector,gravity_vector_out)
 
       if (level.eq.finest_level) then
-       if (1.eq.1) then
-        print *,"SUB_gravity_vector sanity check: ",time,gravity_vector_out
-       endif
+       !do nothing
       else if ((level.ge.0).and.(level.lt.finest_level)) then
        !do nothing
       else

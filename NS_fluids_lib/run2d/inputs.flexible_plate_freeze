@@ -61,9 +61,9 @@ ns.projection_pressure_scale=1.0e+10
 #ns.show_mem=1
 ns.MOFITERMAX=30
 ns.coarsest_level_CISL=0
-amr.n_cell=64 32
+amr.n_cell=128 64
 amr.max_level=1
-ns.ngrow_distance=6
+ns.ngrow_distance=8
 ns.ngrow_elastic=4.0
 
 ns.mof_ordering=2 3 1 #liquid, gas, substrate

@@ -2,13 +2,13 @@
 #SBATCH --job-name="TranUdaykumar"
 #SBATCH --cpus-per-task=1
 #SBATCH -N 1
-#SBATCH -n 16
-##SBATCH --partition=backfill
-#SBATCH --partition=mecfd_q
+#SBATCH -n 32
+#SBATCH --partition=backfill
+##SBATCH --partition=mecfd_q
 #SBATCH --mail-type="ALL"
 #SBATCH --mail-user=msussman@fsu.edu
-##SBATCH -t 03:59:00
-#SBATCH -t 48:00:00
+#SBATCH -t 03:59:00
+##SBATCH -t 48:00:00
 #SBATCH --output=run.out
 #SBATCH --error=run.err
 #SBATCH --open-mode=append
@@ -50,5 +50,6 @@ echo "running amrTranUday on $SLURM_JOB_NUM_NODES nodes with $SLURM_NTASKS tasks
 module purge
 module load gnu/13
 module load openmpi
-srun /gpfs/home/sussman/amrex_implicit_interfaces/NS_fluids_lib/run2d/TranUdaykumar/amrTranUday inputs.TranUdaykumar
+#srun /gpfs/home/sussman/amrex_implicit_interfaces/NS_fluids_lib/run2d/TranUdaykumar/amrTranUday inputs.TranUdaykumar
+srun ./amrTranUday inputs.TranUdaykumar
 

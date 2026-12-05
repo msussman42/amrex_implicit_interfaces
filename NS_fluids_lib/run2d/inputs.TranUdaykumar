@@ -9,6 +9,8 @@
 max_step  =  99999    # maximum timestep
 #max_step  =  5    # maximum timestep
 stop_time = 8.0e-5 
+#max_cpu_time=180.0
+max_cpu_time=12600.0
 
 ns.visual_nddata_format=0 #0=tecplot 1=native  2=tecplot supercells
 ns.step_through_data=0
@@ -52,6 +54,7 @@ ns.continuous_mof=1 # CMOF
 # liquid,backing plate (primary), biofilm (secondary), steel ball (last)
 #ns.mof_ordering=4 1 2 3 #BIOFILM
 ns.mof_ordering=3 1 2 
+ns.extrapolate_elastic_velocity=1
 ns.tessellate_elastic_separately=0 1 2 #EULERIAN FSI
 ns.primary_flotsam_tol=1.0e-8
 ns.secondary_flotsam_tol=0.1
@@ -118,6 +121,7 @@ amr.plot_file       = plt
 amr.grid_log        = grdlog  # name of grid logging file
 amr.max_grid_size   = 16
 cg.min_max_grid_size=16
+amr.restart         = check_dump_stop
 #amr.restart         = chk05600
 #amr.trace   =1
 
@@ -184,7 +188,7 @@ ns.adv_dir=2 # adv_dir=1,2,3
 # Magma viscosity: 10^2 Pa s .... 10^11 Pa s which is
 # 10^3 .... 10^12 in CGS units.
 #1PA=10 dynes/cm^2
-ns.viscconst=0.01 1000.0 1000.0 1000.0
+ns.viscconst=0.01 0.01 0.01 0.01
 ns.tempconst=293.0 293.0 293.0 293.0
 ns.pressure_error_cutoff=0.0 0.0 0.0 0.0
 # 2 = adiabatic JWL 3=non-adiabatic JWL
@@ -326,7 +330,7 @@ ns.velfact=0.0
 ns.probtype=46
 
 #ns.mem_debug = 1
-ns.v = 1
+#ns.v = 1
 #ns.d = 1
 
 # ----------------  PROBLEM DEPENDENT INPUTS

@@ -922,7 +922,7 @@ if ((num_materials.eq.3).and. &
     endif
 
     if (radblob6.gt.assimilate_in%dx(1)) then
-     if (radblob6.le.four*assimilate_in%dx(1)) then
+     if (radblob6.le.8.5d0*assimilate_in%dx(1)) then
 
       if (assimilate_out%LS_state(D_DECL(i,j,k),im_solid).ge.zero) then
 
