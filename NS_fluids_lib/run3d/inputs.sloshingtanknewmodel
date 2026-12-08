@@ -49,7 +49,6 @@ ns.num_species_var  = 0
 # for air: material_type=5 EOS_air
 # TANK_MK_MATERIAL_TYPE=24
 ns.material_type = 0 0 999  #INCOMPRESSIBLE
-ns.material_conservation_form=0 0 0
 #ns.material_type = 0 24 999  #COMPRESSIBLE GAS
 #ns.material_type = 7 24 999  #COMPRESSIBLE GAS and Liquid
 ns.material_type_evap = 0 24 999 # needed for Kassemi model

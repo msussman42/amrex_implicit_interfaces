@@ -176,7 +176,6 @@ ns.velfact=0.0
 ns.probtype=2000
 #ns.material_type=0 0 999 # CTML
 ns.material_type=0 0 0 # Eulerian FSI
-ns.material_conservation_form=0 0 0
 #ns.material_type=0 0 25 # Compressible Eulerian FSI (elastic)
 # FSI_flag for avaiable phase/material
 # 0 fluid (default)

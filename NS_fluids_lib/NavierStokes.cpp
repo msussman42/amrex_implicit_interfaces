@@ -425,8 +425,9 @@ int  NavierStokes::Solid_State_Type=COLOR_Type+1;
 int  NavierStokes::Tensor_Type=Solid_State_Type+1;
 
 int  NavierStokes::Refine_Density_Type=Tensor_Type+1;
+int  NavierStokes::Conservative_Temperature_Type=Refine_Density_Type+1;
 
-int  NavierStokes::NUM_STATE_TYPE=Refine_Density_Type+1;
+int  NavierStokes::NUM_STATE_TYPE=Conservative_Temperature_Type+1;
 
 
 Vector<Real> NavierStokes::compressible_dt_factor; 
@@ -957,7 +958,6 @@ int NavierStokes::cell_centered_incompressible=0;
 int NavierStokes::extrapolate_elastic_velocity=0; 
 
 Vector<int> NavierStokes::material_type;
-Vector<int> NavierStokes::material_conservation_form;
 //nmat components.
 //values range from 0 to nmat-1
 //0=>do not tessellate this material separately.
@@ -3495,7 +3495,6 @@ NavierStokes::read_params ()
     FSI_bounding_box_ngrow.resize(num_materials);
 
     material_type.resize(num_materials);
-    material_conservation_form.resize(num_materials);
 
     tessellate_elastic_separately.resize(num_materials);
     for (int i=0;i<num_materials;i++) {
@@ -3823,8 +3822,11 @@ NavierStokes::read_params ()
 
      Refine_Density_Type=NUM_STATE_TYPE;
      NUM_STATE_TYPE++;
+     Conservative_Temperature_Type=NUM_STATE_TYPE;
+     NUM_STATE_TYPE++;
     } else if (num_materials_compressible==0) {
      Refine_Density_Type=-1;
+     Conservative_Temperature_Type=-1;
     } else
      amrex::Error("num_materials_compressible invalid");
    
@@ -4941,13 +4943,6 @@ NavierStokes::read_params ()
 
      } // ireverse
     } // iten
-
-    for (int im=0;im<num_materials;im++) {
-     material_conservation_form[im]=1;
-    }
-
-    pp.queryAdd("material_conservation_form",
-      material_conservation_form,num_materials);
 
     for (int iten=0;iten<num_interfaces;iten++) {
      for (int ireverse=0;ireverse<2;ireverse++) {
@@ -6197,8 +6192,6 @@ NavierStokes::read_params ()
 	      material_type_lowmach[i] << '\n';
       std::cout << "material_type_visual i=" << i << " " << 
 	      material_type_visual[i] << '\n';
-      std::cout << "material_conservation_form i=" << i << " " << 
-        material_conservation_form[i] << '\n';
       std::cout << "tessellate_elastic_separately i=" << i << " " << 
         tessellate_elastic_separately[i] << '\n';
       std::cout << "pressure_error_cutoff i=" << i << " " << 
@@ -19990,6 +19983,7 @@ NavierStokes::SEM_scalar_advection(int init_fluxes,int source_term,
       &ns_time_order,
       &divu_outer_sweeps,
       &num_divu_outer_sweeps,
+      FIX ME
       material_conservation_form.dataPtr(),
       &operation_flag, // 107=OP_ISCHEME_CELL=advection
       &energyflag,
@@ -20847,6 +20841,7 @@ NavierStokes::split_scalar_advection() {
       velbc.dataPtr(),
       &divu_outer_sweeps,
       &num_divu_outer_sweeps,
+      FIX ME
       material_conservation_form.dataPtr(),
       &EILE_flag,
       &dir_absolute_direct_split,
@@ -20945,6 +20940,7 @@ NavierStokes::split_scalar_advection() {
       velbc.dataPtr(),
       &divu_outer_sweeps,
       &num_divu_outer_sweeps,
+      FIX ME
       material_conservation_form.dataPtr(),
       &EILE_flag,
       &dir_absolute_direct_split,

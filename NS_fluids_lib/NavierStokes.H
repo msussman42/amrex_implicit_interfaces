@@ -451,7 +451,6 @@ public:
     static int extrapolate_elastic_velocity; //def=0
 
     static Vector<int> material_type; // 0 incomp   
-    static Vector<int> material_conservation_form; 
     static Vector<int> tessellate_elastic_separately; 
     static int tessellate_elastic_separately_flag;
 
@@ -1827,6 +1826,7 @@ protected:
     static int Solid_State_Type;
     static int Tensor_Type;
     static int Refine_Density_Type;
+    static int Conservative_Temperature_Type;
     static int NUM_STATE_TYPE;
 
     static Vector<Real> tension_min;

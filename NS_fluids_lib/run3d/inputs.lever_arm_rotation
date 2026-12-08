@@ -48,7 +48,6 @@ ns.num_species_var  = 0
 # 24 => compressible 
 # 1=liquid HFE7000  2=gaseous HFE7000  3=solid acrylic
 ns.material_type = 0 0 999 
-ns.material_conservation_form=0 0 0
 ns.material_type_evap = 0 24 999 # needed for Kassemi model
 ns.material_type_lowmach = 0 0 999 # Tryggvason low mach number model
 ns.material_type_visual = 0 24 999 # visualize Peos(density,e(T))

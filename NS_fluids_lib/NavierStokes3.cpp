@@ -3919,9 +3919,13 @@ void NavierStokes::do_the_advance(Real timeSEM,Real dtSEM,
      //    is expansion/compression
     if ((slab_step>=0)&&(slab_step<ns_time_order)) {
 
+     Copy_non_conservative_to_conservative_INIT_MASK();
+
      if (disable_advection==0) {
 
       nonlinear_advection(local_caller_string);
+
+      Copy_conservative_temperature_to_non_conservative();
 
       if ((step_through_data==1)&&(1==1)) {
        int basestep_debug=nStep();
@@ -4868,6 +4872,7 @@ void NavierStokes::do_the_advance(Real timeSEM,Real dtSEM,
         } else
          amrex::Error("disable_pressure_solve invalid");
 
+        Copy_conservative_temperature_to_non_conservative();
 
         double end_pressure_solve = ParallelDescriptor::second();
 

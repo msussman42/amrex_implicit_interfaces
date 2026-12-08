@@ -141,7 +141,6 @@ ns.pressure_error_cutoff=10.0 10.0 0.0 0.0
 # 14=EOS_air_rho2
 #ns.material_type=35 3 0 14
 ns.material_type=35 3 0 0
-ns.material_conservation_form=1 1 0 0
 
 # FSI_flag for avaiable phase/material
 # 0 fluid (default)

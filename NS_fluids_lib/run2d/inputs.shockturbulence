@@ -101,7 +101,6 @@ ns.adv_vel=1.0
 ns.adv_dir=1
 ns.tempconst=293.0 293.0
 ns.pressure_error_cutoff=0.0 0.0
-ns.material_conservation_form=1 1 
 #imattype.eq.18
 #EOS_simple_air
 #SOUNDSQR_simple_air
