@@ -2341,6 +2341,7 @@ NavierStokes::sum_integrated_quantities (
  init_FSI_GHOST_MAC_MF_ALL(renormalize_flag,local_caller_string);
 
  build_masksemALL();
+ build_maskconsALL();
 
  Real dt_min=1.0E+30;;
 

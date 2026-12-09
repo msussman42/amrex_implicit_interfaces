@@ -2138,6 +2138,7 @@ Real NavierStokes::advance(Real time,Real dt) {
    }
 
    build_masksemALL();
+   build_maskconsALL();
 
    if (verbose>0) {
     std::fflush(NULL);

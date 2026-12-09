@@ -11367,7 +11367,7 @@ stop
        ns_time_order, &
        divu_outer_sweeps, &
        num_divu_outer_sweeps, &
-       material_conservation_form, &
+       maskCONS,DIMS(maskCONS), &
        operation_flag, &
        energyflag, &
        constant_density_all_time, &
@@ -11439,7 +11439,6 @@ stop
       integer, INTENT(in) :: ns_time_order
       integer, INTENT(in) :: divu_outer_sweeps
       integer, INTENT(in) :: num_divu_outer_sweeps
-      integer, INTENT(in) :: material_conservation_form(num_materials)
       integer, INTENT(in) :: operation_flag
       integer, INTENT(in) :: slab_step
       integer, INTENT(in) :: enable_spectral
@@ -11482,6 +11481,7 @@ stop
       integer, INTENT(in) :: DIMDEC(mask)
       integer, INTENT(in) :: DIMDEC(maskcoef)
       integer, INTENT(in) :: DIMDEC(maskSEM)
+      integer, INTENT(in) :: DIMDEC(maskCONS)
       integer, INTENT(in) :: DIMDEC(levelPC)
       integer, INTENT(in) :: DIMDEC(solxfab)
       integer, INTENT(in) :: DIMDEC(solyfab)
@@ -11537,7 +11537,9 @@ stop
       real(amrex_real), INTENT(in), target :: maskcoef(DIMV(maskcoef),1)
       real(amrex_real), pointer :: maskcoef_ptr(D_DECL(:,:,:),:)
       real(amrex_real), INTENT(in), target :: maskSEM(DIMV(maskSEM))
+      real(amrex_real), INTENT(in), target :: maskCONS(DIMV(maskCONS))
       real(amrex_real), pointer :: maskSEM_ptr(D_DECL(:,:,:))
+      real(amrex_real), pointer :: maskCONS_ptr(D_DECL(:,:,:))
       real(amrex_real), INTENT(in), target :: &
         levelPC(DIMV(levelPC),num_materials*(SDIM+1))
       real(amrex_real), pointer :: levelPC_ptr(D_DECL(:,:,:),:)
@@ -11661,6 +11663,7 @@ stop
       yvel_ptr=>yvel
       zvel_ptr=>zvel
       maskSEM_ptr=>maskSEM
+      maskCONS_ptr=>maskCONS
       maskcoef_ptr=>maskcoef
       mask_ptr=>mask
       maskdivres_ptr=>maskdivres
@@ -12079,6 +12082,7 @@ stop
        call checkbound_array(fablo,fabhi,yface_ptr,0,1)
        call checkbound_array(fablo,fabhi,zface_ptr,0,SDIM-1)
        call checkbound_array1(fablo,fabhi,maskSEM_ptr,1,-1)
+       call checkbound_array1(fablo,fabhi,maskCONS_ptr,1,-1)
          !local_fsi_ghost_mac_mf+dir
        call checkbound_array(fablo,fabhi,solxfab_ptr,0,0)
        call checkbound_array(fablo,fabhi,solyfab_ptr,0,1)
@@ -13110,7 +13114,7 @@ stop
            rhs(D_DECL(i,j,k),1)=zero
           else if (is_compressible_mat(im_majority).eq.1) then
 
-           if (material_conservation_form(im_majority).eq.0) then
+           if (maskCONS(D_DECL(i,j,k)).eq.0) then
 
             if (is_rigid(im_majority).eq.0) then
              rhs(D_DECL(i,j,k),1)=Eforce_non_conservative
@@ -13120,15 +13124,13 @@ stop
              print *,"is_compressible_mat(im_majority) ", &
                 is_compressible_mat(im_majority)
              print *,"is_rigid(im_majority) ",is_rigid(im_majority)
-             print *,"material_conservation_form(im_majority)=", &
-               material_conservation_form(im_majority)
              stop
             else
              print *,"is_rigid invalid: ",im_majority,is_rigid(im_majority)
              stop
             endif
 
-           else if (material_conservation_form(im_majority).eq.1) then
+           else if (maskCONS(D_DECL(i,j,k)).eq.1) then
 
             if (is_rigid(im_majority).eq.0) then
              rhs(D_DECL(i,j,k),1)=Eforce_conservative
@@ -13138,8 +13140,6 @@ stop
              print *,"is_compressible_mat(im_majority) ", &
                 is_compressible_mat(im_majority)
              print *,"is_rigid(im_majority) ",is_rigid(im_majority)
-             print *,"material_conservation_form(im_majority)=", &
-               material_conservation_form(im_majority)
              stop
             else
              print *,"is_rigid invalid: ",im_majority,is_rigid(im_majority)
@@ -13148,10 +13148,8 @@ stop
 
            else 
 
-            print *,"material_conservation_form(im_majority) bad"
+            print *,"maskCONS bad"
             print *,"im_majority=",im_majority
-            print *,"material_conservation_form(im_majority): ", &
-              material_conservation_form(im_majority)
             stop
 
            endif
@@ -13249,7 +13247,7 @@ stop
                stop
               endif
 
-              if (material_conservation_form(im).eq.1) then
+              if (maskCONS(D_DECL(i,j,k)).eq.1) then
 
                !U^advect=ustar
                !U^proj=veldest
@@ -13259,8 +13257,6 @@ stop
                else if (is_rigid(im).eq.1) then
                 print *,"im=",im
                 print *,"is_rigid(im) invalid: ",is_rigid(im)
-                print *,"material_conservation_form(im)=", &
-                  material_conservation_form(im)
                 stop
                else
                 print *,"im=",im
@@ -13268,7 +13264,7 @@ stop
                 stop
                endif
 
-              else if (material_conservation_form(im).eq.0) then
+              else if (maskCONS(D_DECL(i,j,k)).eq.0) then
 
                 ! dt div(u)
                 ! rho^{n+1}=rho^{n} - dt divu \rho
@@ -13321,10 +13317,8 @@ stop
                endif
  
               else
-               print *,"material_conservation_form(im) invalid"
+               print *,"maskCONS invalid"
                print *,"im=",im
-               print *,"material_conservation_form(im): ", &
-                 material_conservation_form(im)
                stop
               endif
 

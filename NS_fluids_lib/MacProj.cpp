@@ -1730,6 +1730,8 @@ void NavierStokes::apply_div(
  resize_mask_nbr(1);
  debug_ngrow(MASKCOEF_MF,1,local_caller_string); // maskcoef=1 if not covered by finer lev.
  debug_ngrow(MASK_NBR_MF,1,local_caller_string); // mask_nbr=1 at fine-fine bc.
+ debug_ngrow(MASKSEM_MF,1,local_caller_string);
+ debug_ngrow(MASKCONS_MF,1,local_caller_string);
 
  debug_ngrow(DIAG_REGULARIZE_MF,0,local_caller_string); 
  if (localMF[DIAG_REGULARIZE_MF]->nComp()!=nsolve)
@@ -1855,6 +1857,7 @@ void NavierStokes::apply_div(
   FArrayBox& maskdivresfab = (*localMF[MASK_DIV_RESIDUAL_MF])[mfi];
   FArrayBox& maskresfab = (*localMF[MASK_RESIDUAL_MF])[mfi];
   FArrayBox& maskSEMfab = (*localMF[MASKSEM_MF])[mfi];
+  FArrayBox& maskCONSfab = (*localMF[MASKCONS_MF])[mfi];
 
   const Real* xlo = grid_loc[gridno].lo();
 
@@ -1909,7 +1912,8 @@ void NavierStokes::apply_div(
    &ns_time_order, 
    &divu_outer_sweeps, 
    &num_divu_outer_sweeps, 
-   material_conservation_form.dataPtr(),
+   maskCONSfab.dataPtr(), 
+   ARLIM(maskCONSfab.loVect()),ARLIM(maskCONSfab.hiVect()),
    &operation_flag,  //operation_flag=100=OP_RHS_CELL
    &energyflag,
    constant_density_all_time.dataPtr(),
@@ -2493,6 +2497,8 @@ void NavierStokes::getStateDIV(int idx_source,int scomp_src,
  debug_ngrow(VOLUME_MF,1,local_caller_string);
  resize_maskfiner(1,MASKCOEF_MF);
  debug_ngrow(MASKCOEF_MF,1,local_caller_string);
+ debug_ngrow(MASKSEM_MF,1,local_caller_string);
+ debug_ngrow(MASKCONS_MF,1,local_caller_string);
 
  MultiFab* velmac[AMREX_SPACEDIM];
  for (int dir=0;dir<AMREX_SPACEDIM;dir++) {
@@ -2572,6 +2578,7 @@ void NavierStokes::getStateDIV(int idx_source,int scomp_src,
 
    FArrayBox& maskcoef = (*localMF[MASKCOEF_MF])[mfi];//1=not cov  0=cov
    FArrayBox& maskSEMfab = (*localMF[MASKSEM_MF])[mfi];
+   FArrayBox& maskCONSfab = (*localMF[MASKCONS_MF])[mfi];
 
    FArrayBox& vol = (*localMF[VOLUME_MF])[mfi];
    FArrayBox& ux = (*velmac[0])[mfi];
@@ -2605,7 +2612,8 @@ void NavierStokes::getStateDIV(int idx_source,int scomp_src,
     &ns_time_order,
     &divu_outer_sweeps,
     &num_divu_outer_sweeps,
-    material_conservation_form.dataPtr(),
+    maskCONSfab.dataPtr(), 
+    ARLIM(maskCONSfab.loVect()),ARLIM(maskCONSfab.hiVect()),
     &operation_flag, // operation_flag==110=OP_DIV_CELL
     &energyflag,
     constant_density_all_time.dataPtr(),

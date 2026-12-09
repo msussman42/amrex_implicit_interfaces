@@ -2143,6 +2143,8 @@ void NavierStokes::init_divup_cell_vel_cell(
  debug_ngrow(MASKCOEF_MF,1,local_caller_string); 
  // mask_nbr=1 at fine-fine bc.
  debug_ngrow(MASK_NBR_MF,1,local_caller_string); 
+ debug_ngrow(MASKSEM_MF,1,local_caller_string);
+ debug_ngrow(MASKCONS_MF,1,local_caller_string);
 
  int nparts=im_solid_map.size();
  if ((nparts<0)||(nparts>num_materials))
@@ -2294,6 +2296,7 @@ void NavierStokes::init_divup_cell_vel_cell(
     FArrayBox& maskcoef=(*localMF[MASKCOEF_MF])[mfi]; 
 
     FArrayBox& maskSEMfab=(*localMF[MASKSEM_MF])[mfi];
+    FArrayBox& maskCONSfab=(*localMF[MASKCONS_MF])[mfi];
     FArrayBox& presfab=(*presmf)[mfi];
   
     FArrayBox* solfab=&(*localMF[FSI_GHOST_MAC_MF+dir])[mfi];
@@ -2469,6 +2472,7 @@ void NavierStokes::init_divup_cell_vel_cell(
     FArrayBox& maskfab=(*localMF[MASK_NBR_MF])[mfi];//1=fine/fine bc
     FArrayBox& maskcoef=(*localMF[MASKCOEF_MF])[mfi];// 1=not covered.
     FArrayBox& maskSEMfab=(*localMF[MASKSEM_MF])[mfi];
+    FArrayBox& maskCONSfab=(*localMF[MASKCONS_MF])[mfi];
     FArrayBox& presfab=(*presmf)[mfi];
 
     FArrayBox& xp=(*localMF[PEDGE_MF])[mfi];
@@ -2527,7 +2531,8 @@ void NavierStokes::init_divup_cell_vel_cell(
      &ns_time_order,
      &divu_outer_sweeps,
      &num_divu_outer_sweeps,
-     material_conservation_form.dataPtr(),
+     maskCONSfab.dataPtr(), 
+     ARLIM(maskCONSfab.loVect()),ARLIM(maskCONSfab.hiVect()),
      // OP_VEL_MAC_TO_CELL (mac_vel->cell_vel) or 
      // OP_VEL_DIVUP_TO_CELL ( div(up) low order only)
      &operation_flag_interp_macvel, 
@@ -3667,6 +3672,8 @@ void NavierStokes::VELMAC_TO_CELL(int dest_idx) {
  resize_metrics(1);
  debug_ngrow(MASKCOEF_MF,1,local_caller_string); // maskcoef=1 if not covered by finer level.
  debug_ngrow(MASK_NBR_MF,1,local_caller_string); // mask_nbr=1 at fine-fine bc.
+ debug_ngrow(MASKSEM_MF,1,local_caller_string);
+ debug_ngrow(MASKCONS_MF,1,local_caller_string);
 
  int operation_flag=-1; 
 
@@ -3742,6 +3749,7 @@ void NavierStokes::VELMAC_TO_CELL(int dest_idx) {
   FArrayBox& maskcoef = (*localMF[MASKCOEF_MF])[mfi];
 
   FArrayBox& maskSEMfab=(*localMF[MASKSEM_MF])[mfi];
+  FArrayBox& maskCONSfab=(*localMF[MASKCONS_MF])[mfi];
 
   FArrayBox& xface=(*localMF[FACE_VAR_MF])[mfi];  
   FArrayBox& yface=(*localMF[FACE_VAR_MF+1])[mfi];  
@@ -3804,7 +3812,8 @@ void NavierStokes::VELMAC_TO_CELL(int dest_idx) {
    &ns_time_order,
    &divu_outer_sweeps,
    &num_divu_outer_sweeps,
-   material_conservation_form.dataPtr(),
+   maskCONSfab.dataPtr(),
+   ARLIM(maskCONSfab.loVect()),ARLIM(maskCONSfab.hiVect()),
    // operation_flag=OP_VEL_MAC_TO_CELL
    &operation_flag, 
    &energyflag,
@@ -9705,7 +9714,135 @@ void NavierStokes::build_masksem(int mask_sweep) {
   tecplot_debug(mffab,xlo,fablo,fabhi,dx,-1,0,scomp,ncomp,interior_only);
  }
 
-} // emd subroutine build_masksem()
+} // end subroutine build_masksem()
+
+
+void NavierStokes::Copy_non_conservative_to_conservative_INIT_MASK() {
+
+}
+
+void NavierStokes::Copy_conservative_temperature_to_non_conservative() {
+
+}
+
+
+
+// called from: 
+//  NavierStokes::sum_integrated_quantities
+//  NavierStokes::prepare_post_process
+//  NavierStokes::advance
+void NavierStokes::build_maskconsALL() {
+
+ if (level!=0)
+  amrex::Error("level invalid in build_maskconsALL");
+
+ int finest_level = parent->finestLevel();
+
+ for (int ilev=level;ilev<=finest_level;ilev++) {
+  NavierStokes& ns_level=getLevel(ilev);
+  ns_level.build_maskcons();
+ } // ilev
+
+} // end subroutine build_maskconsALL
+
+void NavierStokes::build_maskcons() {
+
+ std::string local_caller_string="build_maskcons";
+
+ bool use_tiling=ns_tiling;
+
+ int finest_level=parent->finestLevel();
+ int bfact=parent->Space_blockingFactor(level);
+ int bfact_fine=bfact;
+ if (level<finest_level) 
+  bfact_fine=parent->Space_blockingFactor(level+1);
+ if (bfact_fine>bfact)
+  amrex::Error("bfact_fine invalid");
+
+ const Box& domain = geom.Domain();
+ const int* domlo = domain.loVect();
+ const int* domhi = domain.hiVect();
+
+ const Real* dx = geom.CellSize();
+
+ resize_maskfiner(1,MASKCOEF_MF);
+ debug_ngrow(MASKCOEF_MF,1,local_caller_string);
+ resize_mask_nbr(1);
+ debug_ngrow(MASK_NBR_MF,1,local_caller_string);
+ if (localMF[MASK_NBR_MF]->nComp()!=4)
+  amrex::Error("invalid ncomp for mask nbr");
+
+ if (localMF_grow[MASKCONS_MF]==1) {
+   // do nothing
+ } else if (localMF_grow[MASKCONS_MF]==-1) {
+  new_localMF(MASKCONS_MF,1,1,-1);
+ } else
+  amrex::Error("localMF_grow invalid");
+
+   // ncomp=1 ngrow=1
+ localMF[MASKCONS_MF]->setVal(0.0,0,1,1);
+
+ MultiFab* lsmat=getStateDist(4,cur_time_slab,local_caller_string);
+
+ if (thread_class::nthreads<1)
+  amrex::Error("thread_class::nthreads invalid");
+ thread_class::init_d_numPts(lsmat->boxArray().d_numPts());
+
+
+#ifdef _OPENMP
+#pragma omp parallel
+#endif
+{
+ for (MFIter mfi(*lsmat,use_tiling); mfi.isValid(); ++mfi) {
+  BL_ASSERT(grids[mfi.index()] == mfi.validbox());
+  const int gridno = mfi.index();
+  const Box& tilegrid = mfi.tilebox();
+  const Box& fabgrid = grids[gridno];
+  const int* tilelo=tilegrid.loVect();
+  const int* tilehi=tilegrid.hiVect();
+  const int* fablo=fabgrid.loVect();
+  const int* fabhi=fabgrid.hiVect();
+
+   // mask=tag if not covered by level+1 or outside the domain.
+  FArrayBox& maskcov=(*localMF[MASKCOEF_MF])[mfi];
+
+   // (1) =1 interior  =1 fine-fine ghost in domain  =0 otherwise
+   // (2) =1 interior  =0 otherwise
+  FArrayBox& masknbr=(*localMF[MASK_NBR_MF])[mfi];
+
+  FArrayBox& maskfab=(*localMF[MASKCONS_MF])[mfi];
+  FArrayBox& lsfab=(*lsmat)[mfi];
+
+  Vector<int> lsbc=getBCArray(LS_Type,gridno,0,1);
+
+  int tid_current=ns_thread();
+  if ((tid_current<0)||(tid_current>=thread_class::nthreads))
+   amrex::Error("tid_current invalid");
+  thread_class::tile_d_numPts[tid_current]+=tilegrid.d_numPts();
+
+   // declared in: GODUNOV_3D.F90
+  fort_build_maskcons( 
+   dx,
+   &level,
+   &finest_level,
+   &cur_time_slab,
+   domlo,domhi,
+   lsbc.dataPtr(),
+   maskcov.dataPtr(),ARLIM(maskcov.loVect()),ARLIM(maskcov.hiVect()),
+   masknbr.dataPtr(),ARLIM(masknbr.loVect()),ARLIM(masknbr.hiVect()),
+   maskfab.dataPtr(),ARLIM(maskfab.loVect()),ARLIM(maskfab.hiVect()),
+   lsfab.dataPtr(),ARLIM(lsfab.loVect()),ARLIM(lsfab.hiVect()),
+   tilelo,tilehi,
+   fablo,fabhi,
+   &bfact,
+   &bfact_fine);
+ }  // mfi
+} // omp
+ ns_reconcile_d_num(LOOP_BUILD_MASKSEM,"build_maskcons");
+
+ delete lsmat;
+  
+} // end subroutine build_maskcons()
 
 
 

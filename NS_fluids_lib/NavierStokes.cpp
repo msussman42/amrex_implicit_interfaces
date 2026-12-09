@@ -13486,6 +13486,7 @@ void NavierStokes::make_SEM_delta_force(int project_option) {
 
  debug_ngrow(delta_MF,0,local_caller_string);
  debug_ngrow(MASKSEM_MF,1,local_caller_string); 
+ debug_ngrow(MASKCONS_MF,1,local_caller_string); 
 
  debug_ngrow(CELL_DEN_MF,1,local_caller_string); 
 
@@ -14155,6 +14156,7 @@ void NavierStokes::update_SEM_delta_force(
  debug_ngrow(delta_MF,0,local_caller_string);
 
  debug_ngrow(MASKSEM_MF,1,local_caller_string); 
+ debug_ngrow(MASKCONS_MF,1,local_caller_string); 
 
  MultiFab& S_new=get_new_data(State_Type,project_slab_step+1);
 
@@ -19639,6 +19641,8 @@ NavierStokes::SEM_scalar_advection(int init_fluxes,int source_term,
   debug_ngrow(LEVELPC_MF,1,local_caller_string);
   debug_ngrow(delta_MF,0,local_caller_string);
   debug_ngrow(MASKCOEF_MF,1,local_caller_string);
+  debug_ngrow(MASKSEM_MF,1,local_caller_string);
+  debug_ngrow(MASKCONS_MF,1,local_caller_string);
   debug_ngrow(DEN_RECON_MF,1,local_caller_string);
   debug_ngrow(VELADVECT_MF,1,local_caller_string);
 
@@ -19931,6 +19935,7 @@ NavierStokes::SEM_scalar_advection(int init_fluxes,int source_term,
      FArrayBox& maskcoeffab=(*localMF[MASKCOEF_MF])[mfi];
 
      FArrayBox& maskSEMfab = (*localMF[MASKSEM_MF])[mfi];
+     FArrayBox& maskCONSfab = (*localMF[MASKCONS_MF])[mfi];
      FArrayBox& rhsfab = (*rhs)[mfi];
      FArrayBox& snewfab = S_new[mfi];
      FArrayBox& S_old_fab = S_old[mfi];
@@ -19983,8 +19988,8 @@ NavierStokes::SEM_scalar_advection(int init_fluxes,int source_term,
       &ns_time_order,
       &divu_outer_sweeps,
       &num_divu_outer_sweeps,
-      FIX ME
-      material_conservation_form.dataPtr(),
+      maskCONSfab.dataPtr(), 
+      ARLIM(maskCONSfab.loVect()),ARLIM(maskCONSfab.hiVect()),
       &operation_flag, // 107=OP_ISCHEME_CELL=advection
       &energyflag,
       constant_density_all_time.dataPtr(),
@@ -20381,6 +20386,8 @@ NavierStokes::split_scalar_advection() {
  debug_ngrow(SLOPE_RECON_MF,ngrow,local_caller_string);
  resize_maskfiner(ngrow,MASKCOEF_MF);
  debug_ngrow(MASKCOEF_MF,ngrow,local_caller_string);
+ debug_ngrow(MASKCONS_MF,1,local_caller_string);
+ debug_ngrow(MASKSEM_MF,1,local_caller_string);
 
  MultiFab& S_new=get_new_data(State_Type,project_slab_step+1);
  int ncomp_state=S_new.nComp();
@@ -20803,6 +20810,8 @@ NavierStokes::split_scalar_advection() {
      grids_per_proc[amrex::ParallelDescriptor::MyProc()]++;
     }
 
+    FArrayBox& maskCONSfab = (*localMF[MASKCONS_MF])[mfi];
+
     if (cell_centered_incompressible==0) {
 
      FArrayBox& refinedennewfab=Refine_Density_new[mfi];
@@ -20841,8 +20850,8 @@ NavierStokes::split_scalar_advection() {
       velbc.dataPtr(),
       &divu_outer_sweeps,
       &num_divu_outer_sweeps,
-      FIX ME
-      material_conservation_form.dataPtr(),
+      maskCONSfab.dataPtr(), 
+      ARLIM(maskCONSfab.loVect()),ARLIM(maskCONSfab.hiVect()),
       &EILE_flag,
       &dir_absolute_direct_split,
       &normdir_here,
@@ -20940,8 +20949,8 @@ NavierStokes::split_scalar_advection() {
       velbc.dataPtr(),
       &divu_outer_sweeps,
       &num_divu_outer_sweeps,
-      FIX ME
-      material_conservation_form.dataPtr(),
+      maskCONSfab.dataPtr(), 
+      ARLIM(maskCONSfab.loVect()),ARLIM(maskCONSfab.hiVect()),
       &EILE_flag,
       &dir_absolute_direct_split,
       &normdir_here,
@@ -23288,6 +23297,8 @@ void NavierStokes::volWgtSum(int isweep,int fast_mode) {
 
  resize_maskfiner(2,MASKCOEF_MF);
  debug_ngrow(MASKCOEF_MF,2,local_caller_string);
+ debug_ngrow(MASKSEM_MF,1,local_caller_string);
+ debug_ngrow(MASKCONS_MF,1,local_caller_string);
 
  VOF_Recon_resize(2); //output:SLOPE_RECON_MF
  debug_ngrow(SLOPE_RECON_MF,2,local_caller_string);
@@ -25447,6 +25458,7 @@ NavierStokes::writePlotFile (
   // init_FSI_GHOST_MAC_MF_ALL
   // LEVELPC_MF
   // MASKSEM_MF
+  // MASKCONS_MF
   // VOF_Recon_ALL
   // make_physics_varsALL
   if (level==0) {
@@ -27118,6 +27130,7 @@ NavierStokes::prepare_post_process(const std::string& caller_string) {
  } // ilev=level ... finest_level
 
  build_masksemALL();
+ build_maskconsALL();
 
  int filler_renormalize_flag=RENORMALIZE_ONLY;
  init_FSI_GHOST_MAC_MF_ALL(filler_renormalize_flag,local_caller_string);
