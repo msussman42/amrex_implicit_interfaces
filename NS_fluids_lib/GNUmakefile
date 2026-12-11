@@ -28,6 +28,11 @@ MOF_HOME = ..
 
 EBASE = amr
 
+# uncomment this line if using ARCH LINUX
+# make.arch used instead of e.g. make.unknown
+# (see Make.machines)
+#ARCH_LINUX = TRUE
+
 USE_HDF5 = FALSE
 HDF5_HOME=/home/mark/Downloads/hdf/HDF5-1.14.3-Linux/HDF_Group/HDF5/1.14.3
 #module load hdf5

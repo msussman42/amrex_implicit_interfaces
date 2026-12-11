@@ -294,10 +294,13 @@ int  NavierStokes::visual_economy=1;
 //ns.blob_history_plot_int
 int  NavierStokes::blob_history_plot_int=0;
 
+//use yt to read and manipulate, compare
 //default: tecplot nodes
 //0=tecplot nodes
-//1=plt file or HDF5 cells (native AMReX format or HDF5)
+//1=plt file (USE_HDF5=FALSE in GNUmakefile native AMReX format, cells) or 
+//  (USE_HDF5=TRUE, HDF5 cells)
 //2=tecplot cells (piecewise constant reconstruction).
+//ns.visual_nddata_format
 int  NavierStokes::visual_nddata_format=0; 
 
 int NavierStokes::visual_compare=0; 

@@ -17,6 +17,10 @@ host_name_short := $(shell hostname -s)
 
 # MACHINES supported
 
+ifdef ARCH_LINUX
+  which_site := arch
+endif
+ 
 ifdef NERSC_HOST
 ifeq ($(findstring cgpu, $(host_name)), cgpu)
   which_site := nersc

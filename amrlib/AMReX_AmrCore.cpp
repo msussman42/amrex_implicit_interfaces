@@ -2019,10 +2019,18 @@ AmrCore::coarseTimeStep (Real stop_time,int LSA_current_step_in,
     int check_test = 0;
     if (check_per > 0.0)
     {
+#ifdef BL_USE_OLDPLOTPER
       const int num_per_old = cumtime / check_per;
       const int num_per_new = (cumtime+dt_AMR) / check_per;
-
       if (num_per_old != num_per_new)
+#else
+//Trent and Henry bug fix
+      Real plot_tol=0.0001*dt_AMR;
+      Long num_per_new=(Long) std::floor((cumtime+plot_tol)/check_per); 
+      Long num_per_old=
+          (Long) std::floor((cumtime-dt_AMR+plot_tol)/check_per); 
+      if (num_per_new>num_per_old)
+#endif
 	{
 	 check_test = 1;
 	}
@@ -2092,14 +2100,14 @@ AmrCore::coarseTimeStep (Real stop_time,int LSA_current_step_in,
 #ifdef BL_USE_OLDPLOTPER
       const int num_per_old = (cumtime-dt_AMR) / plot_per;
       const int num_per_new = (cumtime       ) / plot_per;
-
       if (num_per_old != num_per_new)
 #else
-      Long lorig=(Long) cumtime/plot_per;
-      Real rorig=cumtime/plot_per;
-      Real rR=(Real) lorig;
-      rR=rorig-rR;
-      if (rR < (dt_AMR*0.001))
+//Trent and Henry bug fix
+      Real plot_tol=0.0001*dt_AMR;
+      Long num_per_new=(Long) std::floor((cumtime+plot_tol)/plot_per); 
+      Long num_per_old=
+          (Long) std::floor((cumtime-dt_AMR+plot_tol)/plot_per); 
+      if (num_per_new>num_per_old)
 #endif
 	{
 	  plot_test = 1;
