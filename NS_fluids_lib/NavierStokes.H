@@ -873,8 +873,6 @@ protected:
     void build_masksem(int mask_sweep);
     void build_maskconsALL();
     void build_maskcons();
-    void Copy_non_conservative_to_conservative_INIT_MASK();
-    void Copy_conservative_temperature_to_non_conservative();
 
      // update_flag=RECON_UPDATE_NULL
      // update_flag=RECON_UPDATE_STATE_ERR
@@ -1830,7 +1828,6 @@ protected:
     static int Solid_State_Type;
     static int Tensor_Type;
     static int Refine_Density_Type;
-    static int Conservative_Temperature_Type;
     static int NUM_STATE_TYPE;
 
     static Vector<Real> tension_min;

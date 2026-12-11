@@ -9717,16 +9717,6 @@ void NavierStokes::build_masksem(int mask_sweep) {
 } // end subroutine build_masksem()
 
 
-void NavierStokes::Copy_non_conservative_to_conservative_INIT_MASK() {
-
-}
-
-void NavierStokes::Copy_conservative_temperature_to_non_conservative() {
-
-}
-
-
-
 // called from: 
 //  NavierStokes::sum_integrated_quantities
 //  NavierStokes::prepare_post_process

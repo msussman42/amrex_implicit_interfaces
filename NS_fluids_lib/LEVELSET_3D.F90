@@ -13150,6 +13150,7 @@ stop
 
             print *,"maskCONS bad"
             print *,"im_majority=",im_majority
+            print *,"fort_mac_to_cell"
             stop
 
            endif
@@ -13266,23 +13267,6 @@ stop
 
               else if (maskCONS(D_DECL(i,j,k)).eq.0) then
 
-                ! dt div(u)
-                ! rho^{n+1}=rho^{n} - dt divu \rho
-               if (divu_cell_center.gt.zero) then
-                rho=rho/(one+divu_cell_center) 
-               else if (divu_cell_center.le.zero) then
-                rho=rho*(one-divu_cell_center)
-               else
-                print *,"divu_cell_center invalid: ",divu_cell_center
-                stop
-               endif
-               if (rho.gt.zero) then
-                dendest(D_DECL(i,j,k),ibase+ENUM_DENVAR+1)=rho
-               else
-                print *,"rho invalid: ",rho
-                stop
-               endif
- 
                if (is_rigid(im).eq.0) then
 
                 if (Eforce_non_conservative.ge.zero) then
@@ -13294,6 +13278,7 @@ stop
                 else
                  print *,"Eforce_non_conservative invalid: ", &
                    Eforce_non_conservative
+                 print *,"fort_mac_to_cell"
                  stop
                 endif
          
@@ -13319,6 +13304,7 @@ stop
               else
                print *,"maskCONS invalid"
                print *,"im=",im
+               print *,"fort_mac_to_cell"
                stop
               endif
 

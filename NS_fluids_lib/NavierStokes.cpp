@@ -425,9 +425,7 @@ int  NavierStokes::Solid_State_Type=COLOR_Type+1;
 int  NavierStokes::Tensor_Type=Solid_State_Type+1;
 
 int  NavierStokes::Refine_Density_Type=Tensor_Type+1;
-int  NavierStokes::Conservative_Temperature_Type=Refine_Density_Type+1;
-
-int  NavierStokes::NUM_STATE_TYPE=Conservative_Temperature_Type+1;
+int  NavierStokes::NUM_STATE_TYPE=Refine_Density_Type+1;
 
 
 Vector<Real> NavierStokes::compressible_dt_factor; 
@@ -3818,15 +3816,12 @@ NavierStokes::read_params ()
      if (cell_centered_incompressible==0) {
       //do nothing
      } else
-      amrex::Error("expecting cell_centered_incompressible==0");
+      amrex::Error("expecting cell_centered_incompressible==0 if num_comp>0");
 
      Refine_Density_Type=NUM_STATE_TYPE;
      NUM_STATE_TYPE++;
-     Conservative_Temperature_Type=NUM_STATE_TYPE;
-     NUM_STATE_TYPE++;
     } else if (num_materials_compressible==0) {
      Refine_Density_Type=-1;
-     Conservative_Temperature_Type=-1;
     } else
      amrex::Error("num_materials_compressible invalid");
    

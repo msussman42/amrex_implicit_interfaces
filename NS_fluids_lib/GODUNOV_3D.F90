@@ -2030,6 +2030,7 @@ stop
            !do nothing
           else
            print *,"is_rigid or is_compressible invalid"
+           print *,"imL,imR ",imL,imR
            stop
           endif
 
@@ -13098,6 +13099,7 @@ stop
         else
          print *,"is_compressible_mat invalid ",im_primary, &
           is_compressible_mat(im_primary)
+         print *,"in: fort_move_mdot"
          stop
         endif
 
@@ -14456,6 +14458,7 @@ stop
          else
           print *,"is_compressible_mat(im) invalid ", &
             im,is_compressible_mat(im)
+          print *,"fort_vfrac_split"
           stop
          endif
          if (dencore(im).gt.zero) then
@@ -14527,8 +14530,10 @@ stop
              "is_compressible_mat invalid"
             print *,"im=",im
             print *,"is_compressible_mat ",is_compressible_mat(im)
+            print *,"fort_vfrac_split"
             stop
            endif
+
            istate=istate+1
 
           else if ((istate.eq.num_state_base+1).and. &
@@ -14618,8 +14623,7 @@ stop
        ! xmassside,ymassside,zmassside already init to 0 
        ! tensorstate,tensormass already init to 0 
 
-      call growntilebox(tilelo,tilehi,fablo,fabhi, &
-       growlo,growhi,1)
+      call growntilebox(tilelo,tilehi,fablo,fabhi,growlo,growhi,1)
 
       if (levelrz.eq.COORDSYS_CARTESIAN) then
        ! do nothing
@@ -15074,6 +15078,7 @@ stop
               else
                print *,"is_compressible_mat(im) invalid ", &
                 im,is_compressible_mat(im)
+               print *,"fort_vfrac_split"
                stop
               endif
 
@@ -15149,6 +15154,7 @@ stop
               else
                print *,"is_compressible_mat(im) invalid ", &
                  im,is_compressible_mat(im)
+               print *,"fort_vfrac_split"
                stop
               endif
 
@@ -15270,6 +15276,7 @@ stop
               else
                print *,"is_compressible_mat(im) invalid ", &
                   im,is_compressible_mat(im)
+               print *,"fort_vfrac_split"
                stop
               endif
 
@@ -15386,6 +15393,7 @@ stop
          else
           print *,"is_compressible_mat(im) invalid ",im, &
                   is_compressible_mat(im)
+          print *,"fort_vfrac_split"
           stop
          endif
         enddo ! im=1..num_materials (updating refine density vars)
@@ -15673,7 +15681,7 @@ stop
          print *,"all_incomp invalid: ",all_incomp
          stop
         endif
-!FIX ME
+
         if (is_compressible_mat(im).eq.0) then
          vol_target_local=volmat_depart_cor(im)
         else if (is_compressible_mat(im).eq.1) then
@@ -15683,6 +15691,7 @@ stop
            "is_compressible_mat invalid"
          print *,"im,is_compressible_mat: ", &
               im,is_compressible_mat(im)
+         print *,"fort_vfrac_split"
          stop
         endif
 
@@ -15974,6 +15983,7 @@ stop
               "is_compressible_mat invalid"
              print *,"im,is_compressible_mat: ", &
               im,is_compressible_mat(im)
+             print *,"fort_vfrac_split"
              stop
             endif
             if (ETcore.lt.fort_tempcutoff(im)) then
@@ -16007,6 +16017,9 @@ stop
         enddo ! do while (istate.le.num_state_material)
 
        enddo  ! im=1..num_materials
+
+       !icrse,jcrse,kcrse
+       !call growntilebox(tilelo,tilehi,fablo,fabhi,growlo,growhi,1)
 
        do istate=1,STATECOMP_STATES
         snew(D_DECL(icrse,jcrse,kcrse),istate)=snew_hold(istate)
@@ -17407,11 +17420,12 @@ stop
            stop
           endif
          else if (is_compressible_mat(im).eq.1) then
-          print *,"no compressible materials in this routine"
+          print *,"no compressible materials fort_vfrac_split_cell_centered"
           stop
          else
           print *,"is_compressible_mat(im) invalid ", &
             im,is_compressible_mat(im)
+          print *,"fort_vfrac_split_cell_centered"
           stop
          endif
          if (dencore(im).gt.zero) then
@@ -17448,18 +17462,19 @@ stop
           else if (istate.eq.ENUM_TEMPERATUREVAR+1) then ! Temperature
            tempcomp_data=(im-1)*num_state_material+ENUM_TEMPERATUREVAR+1
            local_temperature=den(D_DECL(icrse,jcrse,kcrse),tempcomp_data)
-!FIX ME
+
            if (is_compressible_mat(im).eq.0) then
              ! den * T
             conserve(D_DECL(icrse,jcrse,kcrse),CISLCOMP_STATES+tempcomp_data)= &
                    dencore(im)*local_temperature
 
            else if (is_compressible_mat(im).eq.1) then
-            print *,"compressible not allowed"
+            print *,"compressible invalid fort_vfrac_split_cell_centered"
             stop
            else
             print *, &
              "is_compressible_mat invalid"
+            print *,"in: fort_vfrac_split_cell_centered"
             print *,"im=",im
             print *,"is_compressible_mat ",is_compressible_mat(im)
             stop
@@ -17816,11 +17831,12 @@ stop
              donate_mom_density= &
               mom_den(D_DECL(idonate,jdonate,kdonate),im) 
             else if (is_compressible_mat(im).eq.1) then
-             print *,"expecting all incomp fluids"
+             print *,"expecting all incomp fort_vfrac_split_cell_centered"
              stop
             else
              print *,"is_compressible_mat(im) invalid ", &
               im,is_compressible_mat(im)
+             print *,"fort_vfrac_split_cell_centered"
              stop
             endif
 
@@ -17891,6 +17907,7 @@ stop
             else
              print *,"is_compressible_mat(im) invalid ", &
                im,is_compressible_mat(im)
+             print *,"in: fort_vfrac_split_cell_centered"
              stop
             endif
 
@@ -17969,6 +17986,7 @@ stop
             else
              print *,"is_compressible_mat(im) invalid ", &
                 im,is_compressible_mat(im)
+             print *,"in: fort_vfrac_split_cell_centered"
              stop
             endif
 
@@ -18024,10 +18042,12 @@ stop
          !do nothing
         else if (is_compressible_mat(im).eq.1) then
          print *,"not expecting compressible"
+         print *,"in: fort_vfrac_split_cell_centered"
          stop
         else
          print *,"is_compressible_mat(im) invalid ",im, &
                  is_compressible_mat(im)
+         print *,"in: fort_vfrac_split_cell_centered"
          stop
         endif
        enddo ! im=1..num_materials (updating refine density vars)
@@ -18158,7 +18178,6 @@ stop
          ! endif
         vol_target_local=volmat_depart_cor(im)
 
-!FIX ME
         if (is_compressible_mat(im).eq.0) then
          vol_target_local=volmat_depart_cor(im)
         else
@@ -18166,6 +18185,7 @@ stop
            "is_compressible_mat invalid"
          print *,"im,is_compressible_mat: ", &
               im,is_compressible_mat(im)
+         print *,"in: fort_vfrac_split_cell_centered"
          stop
         endif
 
@@ -18419,7 +18439,7 @@ stop
             endif 
             ! integral_omega_depart rho T F_m /
             ! integral_omega_depart rho F_m
-!FIX ME
+
             if (is_compressible_mat(im).eq.0) then
              ETcore=veldata(CISLCOMP_STATES+tempcomp_data)/massdepart
             else
@@ -18427,6 +18447,7 @@ stop
               "is_compressible_mat invalid"
              print *,"im,is_compressible_mat: ", &
               im,is_compressible_mat(im)
+             print *,"in: fort_vfrac_split_cell_centered"
              stop
             endif
             if (ETcore.lt.fort_tempcutoff(im)) then
@@ -25636,6 +25657,7 @@ stop
 
         else
          print *,"is_compressible_mat(im_primary) invalid"
+         print *,"fort_build_maskcons"
          stop
         endif
 
