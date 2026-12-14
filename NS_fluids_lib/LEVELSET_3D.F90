@@ -11540,6 +11540,7 @@ stop
       real(amrex_real), INTENT(in), target :: maskCONS(DIMV(maskCONS))
       real(amrex_real), pointer :: maskSEM_ptr(D_DECL(:,:,:))
       real(amrex_real), pointer :: maskCONS_ptr(D_DECL(:,:,:))
+      integer local_maskCONS
       real(amrex_real), INTENT(in), target :: &
         levelPC(DIMV(levelPC),num_materials*(SDIM+1))
       real(amrex_real), pointer :: levelPC_ptr(D_DECL(:,:,:),:)
@@ -13114,7 +13115,9 @@ stop
            rhs(D_DECL(i,j,k),1)=zero
           else if (is_compressible_mat(im_majority).eq.1) then
 
-           if (maskCONS(D_DECL(i,j,k)).eq.0) then
+           local_maskCONS=NINT(maskCONS(D_DECL(i,j,k)))
+
+           if (local_maskCONS.eq.0) then
 
             if (is_rigid(im_majority).eq.0) then
              rhs(D_DECL(i,j,k),1)=Eforce_non_conservative
@@ -13130,7 +13133,7 @@ stop
              stop
             endif
 
-           else if (maskCONS(D_DECL(i,j,k)).eq.1) then
+           else if (local_maskCONS.eq.1) then
 
             if (is_rigid(im_majority).eq.0) then
              rhs(D_DECL(i,j,k),1)=Eforce_conservative
@@ -13148,7 +13151,7 @@ stop
 
            else 
 
-            print *,"maskCONS bad"
+            print *,"local_maskCONS bad"
             print *,"im_majority=",im_majority
             print *,"fort_mac_to_cell"
             stop
@@ -13248,7 +13251,9 @@ stop
                stop
               endif
 
-              if (maskCONS(D_DECL(i,j,k)).eq.1) then
+              local_maskCONS=NINT(maskCONS(D_DECL(i,j,k)))
+
+              if (local_maskCONS.eq.1) then
 
                !U^advect=ustar
                !U^proj=veldest
@@ -13265,7 +13270,7 @@ stop
                 stop
                endif
 
-              else if (maskCONS(D_DECL(i,j,k)).eq.0) then
+              else if (local_maskCONS.eq.0) then
 
                if (is_rigid(im).eq.0) then
 
@@ -13302,7 +13307,7 @@ stop
                endif
  
               else
-               print *,"maskCONS invalid"
+               print *,"local_maskCONS invalid"
                print *,"im=",im
                print *,"fort_mac_to_cell"
                stop

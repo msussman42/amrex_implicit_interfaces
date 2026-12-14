@@ -6704,7 +6704,7 @@ stop
           endif
          enddo ! veldir=1..sdim
 
-        else if (project_option.eq.SOLVETYPE_HEAT) then  ! temperature diffusion
+        else if (project_option.eq.SOLVETYPE_HEAT) then !temperature diffusion
 
          velcomp=1
 
@@ -13604,6 +13604,7 @@ stop
        ! other vars
       real(amrex_real), INTENT(in), target :: maskCONS(DIMV(maskCONS))
       real(amrex_real), pointer :: maskCONS_ptr(D_DECL(:,:,:))
+      integer local_maskCONS
       real(amrex_real), INTENT(in), target :: mask(DIMV(mask))
       real(amrex_real), pointer :: mask_ptr(D_DECL(:,:,:))
       ! =1 int. =1 fine-fine in domain =0 o.t.
@@ -14222,7 +14223,7 @@ stop
       call checkbound_array1(fablo,fabhi,zmac_old_ptr,ngrow,SDIM-1)
 
       if (nc_conserve.ne.CISLCOMP_CONS_NCOMP*ENUM_NUM_REFINE_DENSITY_TYPE) then
-       print *,"nc_conserve invalid: ",nc_conserve
+       print *,"nc_conserve invalid fort_vfrac_split: ",nc_conserve
        print *,"CISLCOMP_CONS_NCOMP: ",CISLCOMP_CONS_NCOMP
        print *,"ENUM_NUM_REFINE_DENSITY_TYPE: ",ENUM_NUM_REFINE_DENSITY_TYPE
        stop
@@ -14495,11 +14496,16 @@ stop
           else if (istate.eq.ENUM_TEMPERATUREVAR+1) then ! Temperature
            tempcomp_data=(im-1)*num_state_material+ENUM_TEMPERATUREVAR+1
            local_temperature=den(D_DECL(icrse,jcrse,kcrse),tempcomp_data)
-!FIX ME
+
+           conserve(D_DECL(icrse,jcrse,kcrse), &
+             fine_offset+CISLCOMP_STATES+tempcomp_data)= &
+                  dencore(im)*local_temperature
+
            if (is_compressible_mat(im).eq.0) then
+
              ! den * T
             conserve(D_DECL(icrse,jcrse,kcrse), &
-              fine_offset+CISLCOMP_STATES+tempcomp_data)= &
+              fine_offset+CISLCOMP_CONS_TEMPERATURE+im)= &
                    dencore(im)*local_temperature
 
            else if (is_compressible_mat(im).eq.1) then
@@ -14522,7 +14528,7 @@ stop
               local_temperature,local_internal, &
               fort_material_type(im),im)
             conserve(D_DECL(icrse,jcrse,kcrse), &
-              fine_offset+CISLCOMP_STATES+tempcomp_data)= &
+              fine_offset+CISLCOMP_CONS_TEMPERATURE+im)= &
                    dencore(im)*(KE+local_internal) 
 
            else
@@ -15199,6 +15205,13 @@ stop
 
                istate=istate+1
               enddo  !do while (istate.le.num_state_material)
+
+              donate_data= &
+               conserve(D_DECL(idonate,jdonate,kdonate), &
+                 fine_offset+CISLCOMP_CONS_TEMPERATURE+im) 
+              veldata(CISLCOMP_CONS_TEMPERATURE+im)= &
+                veldata(CISLCOMP_CONS_TEMPERATURE+im)+ &
+                multi_volume_grid_fluid(im)*donate_data
 
               if ((num_materials_viscoelastic.ge.1).and. &
                   (num_materials_viscoelastic.le.num_materials)) then
@@ -15943,39 +15956,50 @@ stop
              print *,"massdepart invalid: ",massdepart
              stop
             endif 
+
             ! integral_omega_depart rho T F_m /
             ! integral_omega_depart rho F_m
-!FIX ME
+
             if (is_compressible_mat(im).eq.0) then
              ETcore=veldata(CISLCOMP_STATES+tempcomp_data)/massdepart
             else if (is_compressible_mat(im).eq.1) then
-             ! integral_omega_depart rho (u dot u/2 + c_v T) F_m /
-             ! integral_omega_depart rho F_m
-             ETcore=veldata(CISLCOMP_STATES+tempcomp_data)/massdepart
+             local_maskCONS=NINT(maskCONS(D_DECL(icrse,jcrse,kcrse)))
 
-             local_internal=ETcore-KE
-             if (local_internal.gt.zero) then
+             if (local_maskCONS.eq.0) then
+              ETcore=veldata(CISLCOMP_STATES+tempcomp_data)/massdepart
+             else if (local_maskCONS.eq.1) then
 
-              call init_massfrac_parm(dencore(im),massfrac_parm,im)
-              do ispecies=1,num_species_var
-               speccomp_data=(im-1)*num_state_material+num_state_base+ &
-                 ispecies
-               massfrac_parm(ispecies)= &
+              ! integral_omega_depart rho (u dot u/2 + c_v T) F_m /
+              ! integral_omega_depart rho F_m
+              ETcore=veldata(CISLCOMP_CONS_TEMPERATURE+im)/massdepart
+
+              local_internal=ETcore-KE
+              if (local_internal.gt.zero) then
+
+               call init_massfrac_parm(dencore(im),massfrac_parm,im)
+               do ispecies=1,num_species_var
+                speccomp_data=(im-1)*num_state_material+num_state_base+ &
+                  ispecies
+                massfrac_parm(ispecies)= &
                  snew_hold(STATECOMP_STATES+speccomp_data)
-               if (massfrac_parm(ispecies).ge.zero) then
-                ! do nothing
-               else
-                print *,"massfrac_parm(ispecies) invalid"
-                stop
-               endif
-              enddo ! ispecies=1..num_species_var
+                if (massfrac_parm(ispecies).ge.zero) then
+                 ! do nothing
+                else
+                 print *,"massfrac_parm(ispecies) invalid"
+                 stop
+                endif
+               enddo ! ispecies=1..num_species_var
 
-              call TEMPERATURE_material(dencore(im),massfrac_parm, &
+               call TEMPERATURE_material(dencore(im),massfrac_parm, &
                 ETcore,local_internal,fort_material_type(im),im) 
-             else if (local_internal.le.zero) then
-              ETcore=fort_tempcutoff(im)
+              else if (local_internal.le.zero) then
+               ETcore=veldata(CISLCOMP_STATES+tempcomp_data)/massdepart
+              else
+               print *,"local_internal invalid:",im,local_internal
+               stop
+              endif
              else
-              print *,"local_internal invalid:",im,local_internal
+              print *,"local_maskCONS bad"
               stop
              endif
             else
@@ -16061,7 +16085,7 @@ stop
          enddo
 
         else if (is_rigid(im).eq.1) then
-
+          !subroutine fort_vfrac_split
          if (solidheat_flag.eq.0) then ! diffuse in solid
           tempcomp_data=STATECOMP_STATES+(im-1)*num_state_material+ &
             ENUM_TEMPERATUREVAR+1
@@ -17279,7 +17303,8 @@ stop
       growhi(3)=0
 
       if (nc_conserve.ne.CISLCOMP_CONS_NCOMP) then
-       print *,"nc_conserve invalid: ",nc_conserve
+       print *,"nc_conserve invalid fort_vfrac_split_cell_centered: ", &
+           nc_conserve
        print *,"CISLCOMP_CONS_NCOMP: ",CISLCOMP_CONS_NCOMP
        print *,"ENUM_NUM_REFINE_DENSITY_TYPE: ",ENUM_NUM_REFINE_DENSITY_TYPE
        stop
