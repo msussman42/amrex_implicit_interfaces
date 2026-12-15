@@ -4,6 +4,7 @@
 ##SBATCH -N 1
 #SBATCH -n 32
 #SBATCH --partition=backfill
+##SBATCH --partition=genacc_q
 ##SBATCH --partition=mecfd_q
 #SBATCH --mail-type="ALL"
 #SBATCH --mail-user=msussman@fsu.edu
