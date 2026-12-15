@@ -13605,6 +13605,7 @@ stop
       real(amrex_real), INTENT(in), target :: maskCONS(DIMV(maskCONS))
       real(amrex_real), pointer :: maskCONS_ptr(D_DECL(:,:,:))
       integer local_maskCONS
+      real(amrex_real) :: ETcore_compare
       real(amrex_real), INTENT(in), target :: mask(DIMV(mask))
       real(amrex_real), pointer :: mask_ptr(D_DECL(:,:,:))
       ! =1 int. =1 fine-fine in domain =0 o.t.
@@ -13983,7 +13984,7 @@ stop
                 (fort_material_type(im).le.MAX_NUM_EOS)) then
         all_incomp=0
        else
-        print *,"fort_material_type invalid"
+        print *,"fort_material_type invalid ",fort_material_type
         stop
        endif
 
@@ -15910,6 +15911,8 @@ stop
               stop
              endif 
              ETcore=veldata(CISLCOMP_STATES+tempcomp_data)/massdepart
+             ETcore_compare=veldata(CISLCOMP_CONS_TEMPERATURE+im)/massdepart
+             call sanity_check_relative_error(ETcore,ETcore_compare)
 
             else if (solidheat_flag.eq.2) then ! neumann
 
@@ -15960,10 +15963,27 @@ stop
             ! integral_omega_depart rho T F_m /
             ! integral_omega_depart rho F_m
 
+            local_maskCONS=NINT(maskCONS(D_DECL(icrse,jcrse,kcrse)))
+
+            if (all_incomp.eq.1) then
+             if (local_maskCONS.eq.0) then
+              !do nothing
+             else
+              print *,"local_maskCONS invalid ",local_maskCONS
+              stop
+             endif
+            else if (all_incomp.eq.0) then
+             !do nothing
+            else
+             print *,"all_incomp invalid"
+             stop
+            endif
+
             if (is_compressible_mat(im).eq.0) then
              ETcore=veldata(CISLCOMP_STATES+tempcomp_data)/massdepart
+             ETcore_compare=veldata(CISLCOMP_CONS_TEMPERATURE+im)/massdepart
+             call sanity_check_relative_error(ETcore,ETcore_compare)
             else if (is_compressible_mat(im).eq.1) then
-             local_maskCONS=NINT(maskCONS(D_DECL(icrse,jcrse,kcrse)))
 
              if (local_maskCONS.eq.0) then
               ETcore=veldata(CISLCOMP_STATES+tempcomp_data)/massdepart
@@ -15999,7 +16019,7 @@ stop
                stop
               endif
              else
-              print *,"local_maskCONS bad"
+              print *,"local_maskCONS bad ",local_maskCONS
               stop
              endif
             else
@@ -16010,6 +16030,7 @@ stop
              print *,"fort_vfrac_split"
              stop
             endif
+
             if (ETcore.lt.fort_tempcutoff(im)) then
              ETcore=fort_tempcutoff(im)
             endif
@@ -16022,6 +16043,7 @@ stop
              print *,"Energy (ETcore) went negative(2): ",ETcore
              stop
             endif
+
             snew_hold(STATECOMP_STATES+tempcomp_data)=ETcore
            else
             print *,"is_rigid invalid GODUNOV_3D.F90"
@@ -16819,6 +16841,8 @@ stop
        ! other vars
       real(amrex_real), INTENT(in), target :: maskCONS(DIMV(maskCONS))
       real(amrex_real), pointer :: maskCONS_ptr(D_DECL(:,:,:))
+      integer local_maskCONS
+      real(amrex_real) :: ETcore_compare
       real(amrex_real), INTENT(in), target :: mask(DIMV(mask))
       real(amrex_real), pointer :: mask_ptr(D_DECL(:,:,:))
       ! =1 int. =1 fine-fine in domain =0 o.t.
@@ -17490,8 +17514,12 @@ stop
 
            if (is_compressible_mat(im).eq.0) then
              ! den * T
-            conserve(D_DECL(icrse,jcrse,kcrse),CISLCOMP_STATES+tempcomp_data)= &
-                   dencore(im)*local_temperature
+            conserve(D_DECL(icrse,jcrse,kcrse), &
+              CISLCOMP_STATES+tempcomp_data)= &
+                 dencore(im)*local_temperature
+            conserve(D_DECL(icrse,jcrse,kcrse), &
+              CISLCOMP_CONS_TEMPERATURE+im)= &
+                 dencore(im)*local_temperature
 
            else if (is_compressible_mat(im).eq.1) then
             print *,"compressible invalid fort_vfrac_split_cell_centered"
@@ -17978,6 +18006,13 @@ stop
              istate=istate+1
             enddo  !do while (istate.le.num_state_material)
 
+            donate_data= &
+             conserve(D_DECL(idonate,jdonate,kdonate), &
+               CISLCOMP_CONS_TEMPERATURE+im) 
+            veldata(CISLCOMP_CONS_TEMPERATURE+im)= &
+              veldata(CISLCOMP_CONS_TEMPERATURE+im)+ &
+              multi_volume_grid_fluid(im)*donate_data
+
             if ((num_materials_viscoelastic.ge.1).and. &
                 (num_materials_viscoelastic.le.num_materials)) then
              print *,"expecting num_materials_viscoelastic==0"
@@ -18416,6 +18451,8 @@ stop
               stop
              endif 
              ETcore=veldata(CISLCOMP_STATES+tempcomp_data)/massdepart
+             ETcore_compare=veldata(CISLCOMP_CONS_TEMPERATURE+im)/massdepart
+             call sanity_check_relative_error(ETcore,ETcore_compare)
 
             else if (solidheat_flag.eq.2) then ! neumann
 
@@ -18465,8 +18502,18 @@ stop
             ! integral_omega_depart rho T F_m /
             ! integral_omega_depart rho F_m
 
+            local_maskCONS=NINT(maskCONS(D_DECL(icrse,jcrse,kcrse)))
+            if (local_maskCONS.eq.0) then
+             !do nothing
+            else
+             print *,"local_maskCONS invalid ",local_maskCONS
+             stop
+            endif
+
             if (is_compressible_mat(im).eq.0) then
              ETcore=veldata(CISLCOMP_STATES+tempcomp_data)/massdepart
+             ETcore_compare=veldata(CISLCOMP_CONS_TEMPERATURE+im)/massdepart
+             call sanity_check_relative_error(ETcore,ETcore_compare)
             else
              print *, &
               "is_compressible_mat invalid"
@@ -18475,6 +18522,7 @@ stop
              print *,"in: fort_vfrac_split_cell_centered"
              stop
             endif
+
             if (ETcore.lt.fort_tempcutoff(im)) then
              ETcore=fort_tempcutoff(im)
             endif
@@ -18487,6 +18535,7 @@ stop
              print *,"Energy (ETcore) went negative(2): ",ETcore
              stop
             endif
+
             snew_hold(STATECOMP_STATES+tempcomp_data)=ETcore
            else
             print *,"is_rigid invalid GODUNOV_3D.F90"
@@ -25574,6 +25623,7 @@ stop
       real(amrex_real) temperature_clamped
       integer prescribed_flag
       integer, PARAMETER :: nhalf=3
+      integer, PARAMETER :: band_size=2
       real(amrex_real) xsten(-nhalf:nhalf,SDIM)
 
       if (cur_time.ge.zero) then
@@ -25614,8 +25664,8 @@ stop
        k1_low=0
        k1_high=0
       else if (SDIM.eq.3) then
-       k1_low=-3
-       k1_high=3
+       k1_low=-band_size
+       k1_high=band_size
       else
        print *,"dimension bust"
        stop
@@ -25636,8 +25686,8 @@ stop
          mask(D_DECL(i,j,k))=zero
         else if (is_compressible_mat(im_primary).eq.1) then
          mask(D_DECL(i,j,k))=one
-         do i1=-3,3
-         do j1=-3,3
+         do i1=-band_size,band_size
+         do j1=-band_size,band_size
          do k1=k1_low,k1_high
           call gridsten_level(xsten,i+i1,j+j1,k+k1,level,nhalf)
           do dir=1,SDIM
@@ -25677,8 +25727,8 @@ stop
           enddo !iregions=1,number_of_source_regions
 
          enddo ! k1=k1_low,k1_high
-         enddo ! j1=-3,3
-         enddo ! i1=-3,3
+         enddo ! j1=-band_size,band_size
+         enddo ! i1=-band_size,band_size
 
         else
          print *,"is_compressible_mat(im_primary) invalid"

@@ -14178,6 +14178,26 @@ end subroutine print_visual_descriptor
       return
       end subroutine curverr
 
+      subroutine sanity_check_relative_error(p,pstar) 
+      use probcommon_module
+      IMPLICIT NONE
+      real(amrex_real), INTENT(in) :: p,pstar
+
+      if ((p.eq.zero).and.(pstar.eq.zero)) then
+       !do nothing
+      else if (p*pstar.eq.zero) then
+       print *,"sanity_check_relative_error failed: ",p,pstar
+       stop
+      else if (abs(one-pstar/p).le.EPS_11_4) then
+       !do nothing
+      else
+       print *,"sanity_check_relative_error failed: ",p,pstar
+       stop
+      endif
+
+      return
+      end subroutine sanity_check_relative_error
+
        ! datatype=0 scalar or vector
        ! datatype=1 tensor face
        ! datatype=2 tensor cell

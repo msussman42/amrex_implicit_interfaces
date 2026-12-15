@@ -2296,7 +2296,6 @@ void NavierStokes::init_divup_cell_vel_cell(
     FArrayBox& maskcoef=(*localMF[MASKCOEF_MF])[mfi]; 
 
     FArrayBox& maskSEMfab=(*localMF[MASKSEM_MF])[mfi];
-    FArrayBox& maskCONSfab=(*localMF[MASKCONS_MF])[mfi];
     FArrayBox& presfab=(*presmf)[mfi];
   
     FArrayBox* solfab=&(*localMF[FSI_GHOST_MAC_MF+dir])[mfi];
