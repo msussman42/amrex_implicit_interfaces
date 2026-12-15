@@ -25737,7 +25737,7 @@ stop
         endif
 
        else
-        print *,"level invalid"
+        print *,"level invalid fort_build_maskcons ",level
         stop
        endif
 

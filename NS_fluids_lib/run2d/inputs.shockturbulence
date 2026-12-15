@@ -65,7 +65,7 @@ amr.plot_int        = 100
 ns.visual_ncell=800 32
 amr.plot_file       = plt 
 amr.grid_log        = grdlog  # name of grid logging file
-amr.max_grid_size   = 1024
+amr.max_grid_size   = 100
 #amr.restart         = chk02806
 #amr.trace   =1
 
@@ -114,13 +114,15 @@ ns.material_type=18 18
 ns.heatviscconst=0.0 0.0
 ns.viscconst=0.0 0.0 
 ns.denconst=3.857148 3.857148 #density to the left of the shock.
-ns.xblob=0.0
+#xblob is the location of the initial interface if probtype=93
+#ns.xblob=0.0 #xshock=1.0
+ns.xblob=1.0  #xshock=1.0
 ns.yblob=0.0
 ns.zblob=0.0 
 ns.radblob=0.1 
 ns.denfact=1.0
 ns.velfact=0.0
-ns.probtype=92 #92=>contact is captured, 93=>contact is tracked.
+ns.probtype=93 #92=>contact is captured, 93=>contact is tracked.
 
 #ns.mem_debug = 1
 ns.v = 1

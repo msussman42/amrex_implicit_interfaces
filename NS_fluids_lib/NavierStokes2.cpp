@@ -9829,6 +9829,18 @@ void NavierStokes::build_maskcons() {
 } // omp
  ns_reconcile_d_num(LOOP_BUILD_MASKSEM,"build_maskcons");
 
+ if (level==finest_level) {
+  //AMReX_MultiFab.H
+  //Real norm1 (int comp = 0, int ngrow = 0, bool local = false)
+  Real norm1_count=localMF[MASKCONS_MF]->norm1();
+  double numpts=localMF[MASKCONS_MF]->boxArray().d_numPts();
+  if (ParallelDescriptor::IOProcessor()) {
+   std::cout << "finest_level: MASKCONS norm1_count= " << norm1_count << '\n';
+   std::cout << "finest_level: MASKCONS numpts= " << numpts << '\n';
+  }
+
+ }
+
  delete lsmat;
   
 } // end subroutine build_maskcons()
