@@ -933,7 +933,7 @@ Vector<int> NavierStokes::override_density; // def=0
 Vector<Real> NavierStokes::prerecalesce_viscconst;
 Vector<int> NavierStokes::repair_mass; //default=0
 Vector<Real> NavierStokes::lax_friedrichs; //default=0.0
-Vector<Real> NavierStokes::lax_friedrichs_energy; //default=lax_friedrichs
+Vector<Real> NavierStokes::lax_friedrichs_energy; //default=0.0
 Vector<Real> NavierStokes::viscconst;
 Vector<Real> NavierStokes::viscconst_artificial; //default=0.0
 Real NavierStokes::viscconst_max=0.0;
@@ -959,6 +959,7 @@ int NavierStokes::cell_centered_incompressible=0;
 int NavierStokes::extrapolate_elastic_velocity=0; 
 
 Vector<int> NavierStokes::material_type;
+Vector<int> NavierStokes::material_conservation_form;
 //nmat components.
 //values range from 0 to nmat-1
 //0=>do not tessellate this material separately.
@@ -3496,6 +3497,7 @@ NavierStokes::read_params ()
     FSI_bounding_box_ngrow.resize(num_materials);
 
     material_type.resize(num_materials);
+    material_conservation_form.resize(num_materials);
 
     tessellate_elastic_separately.resize(num_materials);
     for (int i=0;i<num_materials;i++) {
@@ -4413,10 +4415,6 @@ NavierStokes::read_params ()
     pp.queryAdd("repair_mass",repair_mass,num_materials);
 
     pp.queryAdd("lax_friedrichs",lax_friedrichs,num_materials);
-
-    for (int i=0;i<num_materials;i++) {
-     lax_friedrichs_energy[i]=lax_friedrichs[i];
-    }
     pp.queryAdd("lax_friedrichs_energy",lax_friedrichs_energy,num_materials);
 
     pp.queryAdd("viscconst_eddy_wall",viscconst_eddy_wall,num_materials);
@@ -4941,6 +4939,25 @@ NavierStokes::read_params ()
 
      } // ireverse
     } // iten
+
+    for (int im=0;im<num_materials;im++) {
+     if (material_type[im]==0) {
+      material_conservation_form[im]=0;
+     } else if (material_type[im]==999) {
+      material_conservation_form[im]=0;
+     } else if ((material_type[im]>0)&&
+                (material_type[im]<999)) {
+      material_conservation_form[im]=1;
+      int imp1=im+1;
+      if (fort_is_elastic_base(&tessellate_elastic_separately[im],&imp1)==1) {
+       material_conservation_form[im]=0;
+      } 
+     } else
+      amrex::Error("material_type invalid");
+    } // for (int im=0;im<num_materials;im++) 
+
+    pp.queryAdd("material_conservation_form",
+      material_conservation_form,num_materials);
 
     for (int iten=0;iten<num_interfaces;iten++) {
      for (int ireverse=0;ireverse<2;ireverse++) {
@@ -6190,6 +6207,8 @@ NavierStokes::read_params ()
 	      material_type_lowmach[i] << '\n';
       std::cout << "material_type_visual i=" << i << " " << 
 	      material_type_visual[i] << '\n';
+      std::cout << "material_conservation_form i=" << i << " " << 
+	      material_conservation_form[i] << '\n';
       std::cout << "tessellate_elastic_separately i=" << i << " " << 
         tessellate_elastic_separately[i] << '\n';
       std::cout << "pressure_error_cutoff i=" << i << " " << 
@@ -13438,9 +13457,7 @@ void NavierStokes::make_marangoni_and_disjoining_pressure_force() {
 void NavierStokes::ns_reconcile_d_num(int caller_loop_id,
 		const std::string& caller_string) {
 
- thread_class::sync_tile_d_numPts();
- ParallelDescriptor::ReduceRealSum(thread_class::tile_d_numPts[0]);
- thread_class::reconcile_d_numPts(caller_loop_id,caller_string);
+ thread_class::finish_loop(caller_loop_id,caller_string);
 
 } // end subroutine ns_reconcile_d_num
 
@@ -13484,7 +13501,6 @@ void NavierStokes::make_SEM_delta_force(int project_option) {
 
  debug_ngrow(delta_MF,0,local_caller_string);
  debug_ngrow(MASKSEM_MF,1,local_caller_string); 
- debug_ngrow(MASKCONS_MF,1,local_caller_string); 
 
  debug_ngrow(CELL_DEN_MF,1,local_caller_string); 
 
@@ -14154,7 +14170,6 @@ void NavierStokes::update_SEM_delta_force(
  debug_ngrow(delta_MF,0,local_caller_string);
 
  debug_ngrow(MASKSEM_MF,1,local_caller_string); 
- debug_ngrow(MASKCONS_MF,1,local_caller_string); 
 
  MultiFab& S_new=get_new_data(State_Type,project_slab_step+1);
 
@@ -19640,7 +19655,6 @@ NavierStokes::SEM_scalar_advection(int init_fluxes,int source_term,
   debug_ngrow(delta_MF,0,local_caller_string);
   debug_ngrow(MASKCOEF_MF,1,local_caller_string);
   debug_ngrow(MASKSEM_MF,1,local_caller_string);
-  debug_ngrow(MASKCONS_MF,1,local_caller_string);
   debug_ngrow(DEN_RECON_MF,1,local_caller_string);
   debug_ngrow(VELADVECT_MF,1,local_caller_string);
 
@@ -19933,7 +19947,6 @@ NavierStokes::SEM_scalar_advection(int init_fluxes,int source_term,
      FArrayBox& maskcoeffab=(*localMF[MASKCOEF_MF])[mfi];
 
      FArrayBox& maskSEMfab = (*localMF[MASKSEM_MF])[mfi];
-     FArrayBox& maskCONSfab = (*localMF[MASKCONS_MF])[mfi];
      FArrayBox& rhsfab = (*rhs)[mfi];
      FArrayBox& snewfab = S_new[mfi];
      FArrayBox& S_old_fab = S_old[mfi];
@@ -19986,8 +19999,7 @@ NavierStokes::SEM_scalar_advection(int init_fluxes,int source_term,
       &ns_time_order,
       &divu_outer_sweeps,
       &num_divu_outer_sweeps,
-      maskCONSfab.dataPtr(), 
-      ARLIM(maskCONSfab.loVect()),ARLIM(maskCONSfab.hiVect()),
+      material_conservation_form.dataPtr(), 
       &operation_flag, // 107=OP_ISCHEME_CELL=advection
       &energyflag,
       constant_density_all_time.dataPtr(),
@@ -20384,7 +20396,6 @@ NavierStokes::split_scalar_advection() {
  debug_ngrow(SLOPE_RECON_MF,ngrow,local_caller_string);
  resize_maskfiner(ngrow,MASKCOEF_MF);
  debug_ngrow(MASKCOEF_MF,ngrow,local_caller_string);
- debug_ngrow(MASKCONS_MF,1,local_caller_string);
  debug_ngrow(MASKSEM_MF,1,local_caller_string);
 
  MultiFab& S_new=get_new_data(State_Type,project_slab_step+1);
@@ -20808,8 +20819,6 @@ NavierStokes::split_scalar_advection() {
      grids_per_proc[amrex::ParallelDescriptor::MyProc()]++;
     }
 
-    FArrayBox& maskCONSfab = (*localMF[MASKCONS_MF])[mfi];
-
     if (cell_centered_incompressible==0) {
 
      FArrayBox& refinedennewfab=Refine_Density_new[mfi];
@@ -20848,8 +20857,7 @@ NavierStokes::split_scalar_advection() {
       velbc.dataPtr(),
       &divu_outer_sweeps,
       &num_divu_outer_sweeps,
-      maskCONSfab.dataPtr(), 
-      ARLIM(maskCONSfab.loVect()),ARLIM(maskCONSfab.hiVect()),
+      material_conservation_form.dataPtr(), 
       &EILE_flag,
       &dir_absolute_direct_split,
       &normdir_here,
@@ -20947,8 +20955,7 @@ NavierStokes::split_scalar_advection() {
       velbc.dataPtr(),
       &divu_outer_sweeps,
       &num_divu_outer_sweeps,
-      maskCONSfab.dataPtr(), 
-      ARLIM(maskCONSfab.loVect()),ARLIM(maskCONSfab.hiVect()),
+      material_conservation_form.dataPtr(), 
       &EILE_flag,
       &dir_absolute_direct_split,
       &normdir_here,
@@ -23296,7 +23303,6 @@ void NavierStokes::volWgtSum(int isweep,int fast_mode) {
  resize_maskfiner(2,MASKCOEF_MF);
  debug_ngrow(MASKCOEF_MF,2,local_caller_string);
  debug_ngrow(MASKSEM_MF,1,local_caller_string);
- debug_ngrow(MASKCONS_MF,1,local_caller_string);
 
  VOF_Recon_resize(2); //output:SLOPE_RECON_MF
  debug_ngrow(SLOPE_RECON_MF,2,local_caller_string);
@@ -25456,7 +25462,6 @@ NavierStokes::writePlotFile (
   // init_FSI_GHOST_MAC_MF_ALL
   // LEVELPC_MF
   // MASKSEM_MF
-  // MASKCONS_MF
   // VOF_Recon_ALL
   // make_physics_varsALL
   if (level==0) {
@@ -27128,7 +27133,6 @@ NavierStokes::prepare_post_process(const std::string& caller_string) {
  } // ilev=level ... finest_level
 
  build_masksemALL();
- build_maskconsALL();
 
  int filler_renormalize_flag=RENORMALIZE_ONLY;
  init_FSI_GHOST_MAC_MF_ALL(filler_renormalize_flag,local_caller_string);
@@ -27548,7 +27552,11 @@ NavierStokes::level_avgDown_tag(MultiFab& S_crse,MultiFab& S_fine) {
 } //omp
  ns_reconcile_d_num(LOOP_AVGDOWN_TAG,"level_avgDown_tag");
  S_crse.ParallelCopy(crse_S_fine,0,scomp,ncomp);
- ParallelDescriptor::Barrier();
+
+ if (thread_class::fillpatch_barriers==1) {
+  ParallelDescriptor::Barrier();
+ }
+
 } // end subroutine level_avgDown_tag
 
 
@@ -27659,7 +27667,10 @@ NavierStokes::level_avgDownBURNING(MultiFab& S_crse,MultiFab& S_fine,
 } //omp
  ns_reconcile_d_num(LOOP_AVGDOWN_BURNING,"level_avgDownBURNING");
  S_crse.ParallelCopy(crse_S_fine,0,scomp,ncomp);
- ParallelDescriptor::Barrier();
+
+ if (thread_class::fillpatch_barriers==1) {
+  ParallelDescriptor::Barrier();
+ }
 
 } // end subroutine level_avgDownBURNING
 
@@ -27760,7 +27771,10 @@ NavierStokes::level_avgDownDRAG(MultiFab& S_crse,MultiFab& S_fine) {
 } //omp
  ns_reconcile_d_num(LOOP_AVGDOWN_DRAG,"level_avgDownDRAG");
  S_crse.ParallelCopy(crse_S_fine,0,scomp,ncomp);
- ParallelDescriptor::Barrier();
+
+ if (thread_class::fillpatch_barriers==1) {
+  ParallelDescriptor::Barrier();
+ }
 
 } // end subroutine level_avgDownDRAG
 
@@ -27861,7 +27875,10 @@ NavierStokes::level_avgDownCURV(MultiFab& S_crse,MultiFab& S_fine) {
 } //omp
  ns_reconcile_d_num(LOOP_AVGDOWN_CURV,"level_avgDownCURV");
  S_crse.ParallelCopy(crse_S_fine,0,scomp,ncomp_curv_total);
- ParallelDescriptor::Barrier();
+
+ if (thread_class::fillpatch_barriers==1) {
+  ParallelDescriptor::Barrier();
+ }
 
 } // end subroutine level_avgDownCURV
 
@@ -27987,7 +28004,11 @@ NavierStokes::avgDown(MultiFab& S_crse,MultiFab& S_fine,
 } //omp
  ns_reconcile_d_num(LOOP_AVGDOWN_OR_AVGDOWN_LOW,"avgDown");
  S_crse.ParallelCopy(crse_S_fine,0,scomp,ncomp);
- ParallelDescriptor::Barrier();
+
+ if (thread_class::fillpatch_barriers==1) {
+  ParallelDescriptor::Barrier();
+ }
+
 }  // end subroutine avgDown
 
 // spectral_override==1 => order derived from "enable_spectral"
@@ -28135,7 +28156,11 @@ void NavierStokes::MOFavgDown() {
 } //omp
  ns_reconcile_d_num(LOOP_MOFAVGDOWN,"MOFavgDown");
  S_crse.ParallelCopy(crse_S_fine,0,STATECOMP_MOF,num_materials*ngeom_raw);
- ParallelDescriptor::Barrier();
+
+ if (thread_class::fillpatch_barriers==1) {
+  ParallelDescriptor::Barrier();
+ }
+
 }
 
 
@@ -28238,7 +28263,11 @@ void NavierStokes::avgDown_refine_density(int im_comp) {
  ns_reconcile_d_num(LOOP_REFINE_DENSITY_AVGDOWN,"Refine_Density_avgDown");
  S_crse.ParallelCopy(crse_S_fine,0,im_comp*ENUM_NUM_REFINE_DENSITY_TYPE,
 		 ENUM_NUM_REFINE_DENSITY_TYPE);
- ParallelDescriptor::Barrier();
+
+ if (thread_class::fillpatch_barriers==1) {
+  ParallelDescriptor::Barrier();
+ }
+
 } // end subroutine avgDown_refine_density
 
 
@@ -28350,7 +28379,10 @@ void NavierStokes::avgDown_refine_tensor(int scomp) {
  ns_reconcile_d_num(LOOP_REFINE_DENSITY_AVGDOWN,"Refine_Density_avgDown");
  S_crse.ParallelCopy(crse_S_fine,0,scomp,
 		 ENUM_NUM_REFINE_DENSITY_TYPE);
- ParallelDescriptor::Barrier();
+
+ if (thread_class::fillpatch_barriers==1) {
+  ParallelDescriptor::Barrier();
+ }
 
 } // end subroutine avgDown_refine_tensor
 
@@ -28461,7 +28493,10 @@ void NavierStokes::avgDown_refine_tensor_localMF(int scomp,
  ns_reconcile_d_num(LOOP_REFINE_DENSITY_AVGDOWN,"Refine_Density_avgDown");
  S_crse->ParallelCopy(crse_S_fine,0,scomp,
 		 ENUM_NUM_REFINE_DENSITY_TYPE);
- ParallelDescriptor::Barrier();
+
+ if (thread_class::fillpatch_barriers==1) {
+  ParallelDescriptor::Barrier();
+ }
 
 } // end subroutine avgDown_refine_tensor_localMF
 
@@ -28558,7 +28593,11 @@ void NavierStokes::avgDownError() {
 } //omp
  ns_reconcile_d_num(LOOP_ERRORAVGDOWN,"avgDownError");
  S_crse.ParallelCopy(crse_S_fine,0,STATECOMP_ERR,1);
- ParallelDescriptor::Barrier();
+
+ if (thread_class::fillpatch_barriers==1) {
+  ParallelDescriptor::Barrier();
+ }
+
 } // end subroutine avgDownError
 
 

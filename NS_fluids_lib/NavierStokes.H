@@ -451,6 +451,7 @@ public:
     static int extrapolate_elastic_velocity; //def=0
 
     static Vector<int> material_type; // 0 incomp   
+    static Vector<int> material_conservation_form;
     static Vector<int> tessellate_elastic_separately; 
     static int tessellate_elastic_separately_flag;
 
@@ -871,8 +872,6 @@ protected:
 
     void build_masksemALL();
     void build_masksem(int mask_sweep);
-    void build_maskconsALL();
-    void build_maskcons();
 
      // update_flag=RECON_UPDATE_NULL
      // update_flag=RECON_UPDATE_STATE_ERR

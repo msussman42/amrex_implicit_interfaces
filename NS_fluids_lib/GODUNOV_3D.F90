@@ -13428,7 +13428,7 @@ stop
        velbc, &
        divu_outer_sweeps, &
        num_divu_outer_sweeps, &
-       maskCONS,DIMS(maskCONS), &
+       material_conservation_form, &
        EILE_flag, &
        dir_counter, &
        normdir, &
@@ -13546,7 +13546,8 @@ stop
       integer, INTENT(in) :: DIMDEC(refinedennew)
       integer, INTENT(in) :: DIMDEC(LSnew)
        ! other vars
-      integer, INTENT(in) :: DIMDEC(maskCONS)
+      integer, INTENT(in) :: material_conservation_form(num_materials)
+
       integer, INTENT(in) :: DIMDEC(mask)
       integer, INTENT(in) :: DIMDEC(masknbr)
       integer, INTENT(in) :: DIMDEC(umac_displace)
@@ -13602,10 +13603,6 @@ stop
               LSnew(DIMV(LSnew),num_materials)
       real(amrex_real), pointer :: LSnew_ptr(D_DECL(:,:,:),:)
        ! other vars
-      real(amrex_real), INTENT(in), target :: maskCONS(DIMV(maskCONS))
-      real(amrex_real), pointer :: maskCONS_ptr(D_DECL(:,:,:))
-      integer local_maskCONS
-      real(amrex_real) :: ETcore_compare
       real(amrex_real), INTENT(in), target :: mask(DIMV(mask))
       real(amrex_real), pointer :: mask_ptr(D_DECL(:,:,:))
       ! =1 int. =1 fine-fine in domain =0 o.t.
@@ -13837,7 +13834,6 @@ stop
       velfab_ptr=>velfab
       PLICSLP_ptr=>PLICSLP
 
-      maskCONS_ptr=>maskCONS
       mask_ptr=>mask
       masknbr_ptr=>masknbr
       umac_displace_ptr=>umac_displace
@@ -14170,7 +14166,6 @@ stop
       call checkbound_array(fablo,fabhi,refinedennew_ptr,1,-1)
       call checkbound_array(fablo,fabhi,LSnew_ptr,1,-1)
        ! other vars
-      call checkbound_array1(fablo,fabhi,maskCONS_ptr,1,-1)
       call checkbound_array1(fablo,fabhi,mask_ptr,ngrow,-1)
       call checkbound_array1(fablo,fabhi,masknbr_ptr,ngrow,-1)
      
@@ -14504,33 +14499,45 @@ stop
 
            if (is_compressible_mat(im).eq.0) then
 
-             ! den * T
-            conserve(D_DECL(icrse,jcrse,kcrse), &
-              fine_offset+CISLCOMP_CONS_TEMPERATURE+im)= &
-                   dencore(im)*local_temperature
+            if (material_conservation_form(im).eq.0) then
+             !do nothing
+            else
+             print *,"material_conservation_form invalid ", &
+               material_conservation_form
+             stop
+            endif
 
            else if (is_compressible_mat(im).eq.1) then
 
-            call init_massfrac_parm(dencore(im),massfrac_parm,im)
-            do ispecies=1,num_species_var
-             massfrac_parm(ispecies)= &
-               den(D_DECL(icrse,jcrse,kcrse),tempcomp_data+ispecies)
-             if (massfrac_parm(ispecies).ge.zero) then
-              ! do nothing
-             else
-              print *,"massfrac_parm(ispecies) invalid: ", &
-                ispecies,massfrac_parm(ispecies)
-              stop
-             endif
-            enddo ! do ispecies=1,num_species_var
+            if (material_conservation_form(im).eq.0) then
+             !do nothing
+            else if (material_conservation_form(im).eq.1) then
 
-            ! den * (u dot u/2 + cv T)
-            call INTERNAL_material(dencore(im),massfrac_parm, &
+             call init_massfrac_parm(dencore(im),massfrac_parm,im)
+             do ispecies=1,num_species_var
+              massfrac_parm(ispecies)= &
+               den(D_DECL(icrse,jcrse,kcrse),tempcomp_data+ispecies)
+              if (massfrac_parm(ispecies).ge.zero) then
+               ! do nothing
+              else
+               print *,"massfrac_parm(ispecies) invalid: ", &
+                ispecies,massfrac_parm(ispecies)
+               stop
+              endif
+             enddo ! do ispecies=1,num_species_var
+
+             ! den * (u dot u/2 + cv T)
+             call INTERNAL_material(dencore(im),massfrac_parm, &
               local_temperature,local_internal, &
               fort_material_type(im),im)
-            conserve(D_DECL(icrse,jcrse,kcrse), &
-              fine_offset+CISLCOMP_CONS_TEMPERATURE+im)= &
-                   dencore(im)*(KE+local_internal) 
+             conserve(D_DECL(icrse,jcrse,kcrse), &
+              fine_offset+CISLCOMP_STATES+tempcomp_data)= &
+                 dencore(im)*(KE+local_internal) 
+            else
+             print *,"material_conservation_form invalid ", &
+               material_conservation_form
+             stop
+            endif
 
            else
             print *, &
@@ -15206,13 +15213,6 @@ stop
 
                istate=istate+1
               enddo  !do while (istate.le.num_state_material)
-
-              donate_data= &
-               conserve(D_DECL(idonate,jdonate,kdonate), &
-                 fine_offset+CISLCOMP_CONS_TEMPERATURE+im) 
-              veldata(CISLCOMP_CONS_TEMPERATURE+im)= &
-                veldata(CISLCOMP_CONS_TEMPERATURE+im)+ &
-                multi_volume_grid_fluid(im)*donate_data
 
               if ((num_materials_viscoelastic.ge.1).and. &
                   (num_materials_viscoelastic.le.num_materials)) then
@@ -15911,8 +15911,6 @@ stop
               stop
              endif 
              ETcore=veldata(CISLCOMP_STATES+tempcomp_data)/massdepart
-             ETcore_compare=veldata(CISLCOMP_CONS_TEMPERATURE+im)/massdepart
-             call sanity_check_relative_error(ETcore,ETcore_compare)
 
             else if (solidheat_flag.eq.2) then ! neumann
 
@@ -15963,35 +15961,36 @@ stop
             ! integral_omega_depart rho T F_m /
             ! integral_omega_depart rho F_m
 
-            local_maskCONS=NINT(maskCONS(D_DECL(icrse,jcrse,kcrse)))
-
             if (all_incomp.eq.1) then
-             if (local_maskCONS.eq.0) then
-              !do nothing
-             else
-              print *,"local_maskCONS invalid ",local_maskCONS
-              stop
-             endif
+             !do nothing
             else if (all_incomp.eq.0) then
              !do nothing
             else
-             print *,"all_incomp invalid"
+             print *,"all_incomp invalid ",all_incomp
              stop
             endif
 
+            ETcore=veldata(CISLCOMP_STATES+tempcomp_data)/massdepart
+
             if (is_compressible_mat(im).eq.0) then
-             ETcore=veldata(CISLCOMP_STATES+tempcomp_data)/massdepart
-             ETcore_compare=veldata(CISLCOMP_CONS_TEMPERATURE+im)/massdepart
-             call sanity_check_relative_error(ETcore,ETcore_compare)
+
+             if (material_conservation_form(im).eq.0) then
+              !do nothing
+             else
+              print *,"material_conservation_form invalid ", &
+               material_conservation_form
+              stop
+             endif
+
             else if (is_compressible_mat(im).eq.1) then
 
-             if (local_maskCONS.eq.0) then
-              ETcore=veldata(CISLCOMP_STATES+tempcomp_data)/massdepart
-             else if (local_maskCONS.eq.1) then
+             if (material_conservation_form(im).eq.0) then
+              !do nothing
+             else if (material_conservation_form(im).eq.1) then
 
               ! integral_omega_depart rho (u dot u/2 + c_v T) F_m /
               ! integral_omega_depart rho F_m
-              ETcore=veldata(CISLCOMP_CONS_TEMPERATURE+im)/massdepart
+              ETcore=veldata(CISLCOMP_STATES+tempcomp_data)/massdepart
 
               local_internal=ETcore-KE
               if (local_internal.gt.zero) then
@@ -16012,14 +16011,16 @@ stop
 
                call TEMPERATURE_material(dencore(im),massfrac_parm, &
                 ETcore,local_internal,fort_material_type(im),im) 
+
               else if (local_internal.le.zero) then
-               ETcore=veldata(CISLCOMP_STATES+tempcomp_data)/massdepart
+               ETcore=fort_tempcutoff(im)
               else
                print *,"local_internal invalid:",im,local_internal
                stop
               endif
              else
-              print *,"local_maskCONS bad ",local_maskCONS
+              print *,"material_conservation_form invalid ", &
+                material_conservation_form
               stop
              endif
             else
@@ -16714,7 +16715,7 @@ stop
        velbc, &
        divu_outer_sweeps, &
        num_divu_outer_sweeps, &
-       maskCONS,DIMS(maskCONS), &
+       material_conservation_form, &
        EILE_flag, &
        dir_counter, &
        normdir, &
@@ -16810,7 +16811,7 @@ stop
       integer, INTENT(in) :: DIMDEC(snew)
       integer, INTENT(in) :: DIMDEC(LSnew)
        ! other vars
-      integer, INTENT(in) :: DIMDEC(maskCONS)
+      integer, INTENT(in) :: material_conservation_form(num_materials)
       integer, INTENT(in) :: DIMDEC(mask)
       integer, INTENT(in) :: DIMDEC(masknbr)
       integer, INTENT(in) :: DIMDEC(umac_displace)
@@ -16839,10 +16840,6 @@ stop
               LSnew(DIMV(LSnew),num_materials)
       real(amrex_real), pointer :: LSnew_ptr(D_DECL(:,:,:),:)
        ! other vars
-      real(amrex_real), INTENT(in), target :: maskCONS(DIMV(maskCONS))
-      real(amrex_real), pointer :: maskCONS_ptr(D_DECL(:,:,:))
-      integer local_maskCONS
-      real(amrex_real) :: ETcore_compare
       real(amrex_real), INTENT(in), target :: mask(DIMV(mask))
       real(amrex_real), pointer :: mask_ptr(D_DECL(:,:,:))
       ! =1 int. =1 fine-fine in domain =0 o.t.
@@ -16993,7 +16990,6 @@ stop
       velfab_ptr=>velfab
       PLICSLP_ptr=>PLICSLP
 
-      maskCONS_ptr=>maskCONS
       mask_ptr=>mask
       masknbr_ptr=>masknbr
       umac_displace_ptr=>umac_displace
@@ -17292,7 +17288,6 @@ stop
       call checkbound_array(fablo,fabhi,snew_ptr,1,-1)
       call checkbound_array(fablo,fabhi,LSnew_ptr,1,-1)
        ! other vars
-      call checkbound_array1(fablo,fabhi,maskCONS_ptr,1,-1)
       call checkbound_array1(fablo,fabhi,mask_ptr,ngrow,-1)
       call checkbound_array1(fablo,fabhi,masknbr_ptr,ngrow,-1)
      
@@ -17516,9 +17511,6 @@ stop
              ! den * T
             conserve(D_DECL(icrse,jcrse,kcrse), &
               CISLCOMP_STATES+tempcomp_data)= &
-                 dencore(im)*local_temperature
-            conserve(D_DECL(icrse,jcrse,kcrse), &
-              CISLCOMP_CONS_TEMPERATURE+im)= &
                  dencore(im)*local_temperature
 
            else if (is_compressible_mat(im).eq.1) then
@@ -18006,13 +17998,6 @@ stop
              istate=istate+1
             enddo  !do while (istate.le.num_state_material)
 
-            donate_data= &
-             conserve(D_DECL(idonate,jdonate,kdonate), &
-               CISLCOMP_CONS_TEMPERATURE+im) 
-            veldata(CISLCOMP_CONS_TEMPERATURE+im)= &
-              veldata(CISLCOMP_CONS_TEMPERATURE+im)+ &
-              multi_volume_grid_fluid(im)*donate_data
-
             if ((num_materials_viscoelastic.ge.1).and. &
                 (num_materials_viscoelastic.le.num_materials)) then
              print *,"expecting num_materials_viscoelastic==0"
@@ -18451,8 +18436,6 @@ stop
               stop
              endif 
              ETcore=veldata(CISLCOMP_STATES+tempcomp_data)/massdepart
-             ETcore_compare=veldata(CISLCOMP_CONS_TEMPERATURE+im)/massdepart
-             call sanity_check_relative_error(ETcore,ETcore_compare)
 
             else if (solidheat_flag.eq.2) then ! neumann
 
@@ -18502,18 +18485,16 @@ stop
             ! integral_omega_depart rho T F_m /
             ! integral_omega_depart rho F_m
 
-            local_maskCONS=NINT(maskCONS(D_DECL(icrse,jcrse,kcrse)))
-            if (local_maskCONS.eq.0) then
+            if (material_conservation_form(im).eq.0) then
              !do nothing
             else
-             print *,"local_maskCONS invalid ",local_maskCONS
+             print *,"material_conservation_form invalid ", &
+              material_conservation_form
              stop
             endif
 
             if (is_compressible_mat(im).eq.0) then
              ETcore=veldata(CISLCOMP_STATES+tempcomp_data)/massdepart
-             ETcore_compare=veldata(CISLCOMP_CONS_TEMPERATURE+im)/massdepart
-             call sanity_check_relative_error(ETcore,ETcore_compare)
             else
              print *, &
               "is_compressible_mat invalid"
@@ -25558,195 +25539,6 @@ stop
 
       return
       end subroutine fort_build_masksem
-
-
-
-      ! fort_build_maskcons is called from:
-      ! NavierStokes2.cpp: build_maskcons()
-      subroutine fort_build_maskcons( &
-       dx, &
-       level, &
-       finest_level, &
-       cur_time, &
-       domlo,domhi, &
-       lsbc_in, &
-       maskcov,DIMS(maskcov), &
-       masknbr,DIMS(masknbr), &
-       mask,DIMS(mask), &
-       ls,DIMS(ls), &
-       tilelo,tilehi, &
-       fablo,fabhi, &
-       bfact, &
-       bfact_fine) &
-      bind(c,name='fort_build_maskcons')
-
-      use probcommon_module
-      use global_utility_module
-      use MOF_routines_module
-      use probf90_module
-      IMPLICIT NONE
-
-      real(amrex_real), INTENT(in) :: dx(SDIM)
-      integer, INTENT(in) :: level
-      integer, INTENT(in) :: finest_level
-      real(amrex_real), INTENT(in) :: cur_time
-      integer, INTENT(in) :: tilelo(SDIM),tilehi(SDIM)
-      integer, INTENT(in) :: fablo(SDIM),fabhi(SDIM)
-      integer, INTENT(in) :: domlo(SDIM),domhi(SDIM)
-      integer :: growlo(3),growhi(3)
-      integer, INTENT(in) :: bfact
-      integer, INTENT(in) :: bfact_fine
-      integer, INTENT(in) :: lsbc_in(SDIM,2)
-      integer, INTENT(in) :: DIMDEC(maskcov) 
-      integer, INTENT(in) :: DIMDEC(masknbr) 
-      integer, INTENT(in) :: DIMDEC(mask) 
-      integer, INTENT(in) :: DIMDEC(ls) 
-      real(amrex_real), INTENT(in), target :: maskcov(DIMV(maskcov))
-      real(amrex_real), pointer :: maskcov_ptr(D_DECL(:,:,:))
-      real(amrex_real), INTENT(in), target :: masknbr(DIMV(masknbr))
-      real(amrex_real), pointer :: masknbr_ptr(D_DECL(:,:,:))
-      real(amrex_real), INTENT(out), target :: mask(DIMV(mask))
-      real(amrex_real), pointer :: mask_ptr(D_DECL(:,:,:))
-      real(amrex_real), INTENT(in), target :: ls(DIMV(ls),num_materials)
-      real(amrex_real), pointer :: ls_ptr(D_DECL(:,:,:),:)
-
-      real(amrex_real) LS_local(num_materials)
-      integer im_primary,im_stencil,im
-      integer dir
-      integer iregions
-      integer i,j,k,i1,j1,k1,k1_low,k1_high
-
-      real(amrex_real) xclamped(SDIM)
-      real(amrex_real) LS_clamped
-      real(amrex_real) charfn
-      real(amrex_real) vel_clamped(SDIM)
-      real(amrex_real) temperature_clamped
-      integer prescribed_flag
-      integer, PARAMETER :: nhalf=3
-      integer, PARAMETER :: band_size=2
-      real(amrex_real) xsten(-nhalf:nhalf,SDIM)
-
-      if (cur_time.ge.zero) then
-       ! do nothing
-      else
-       print *,"cur_time invalid ",cur_time
-       stop
-      endif
-
-      if ((level.lt.0).or.(level.gt.finest_level)) then
-       print *,"level invalid build_maskcons"
-       print *,"level=",level
-       print *,"finest_level=",finest_level
-       stop
-      endif
-
-      if (bfact.lt.1) then
-       print *,"bfact invalid43 build_maskcons ",bfact
-       stop
-      endif
-      if ((bfact_fine.gt.bfact).or.(bfact_fine.lt.1)) then
-       print *,"bfact_fine invalid build_maskcons"
-       stop
-      endif
-
-      maskcov_ptr=>maskcov
-      call checkbound_array1(fablo,fabhi,maskcov_ptr,1,-1)
-      masknbr_ptr=>masknbr
-      call checkbound_array1(fablo,fabhi,masknbr_ptr,1,-1)
-      mask_ptr=>mask
-      call checkbound_array1(fablo,fabhi,mask_ptr,1,-1)
-      ls_ptr=>ls
-      call checkbound_array(fablo,fabhi,ls_ptr,4,-1)
-
-      call growntilebox(tilelo,tilehi,fablo,fabhi,growlo,growhi,1)
-
-      if (SDIM.eq.2) then
-       k1_low=0
-       k1_high=0
-      else if (SDIM.eq.3) then
-       k1_low=-band_size
-       k1_high=band_size
-      else
-       print *,"dimension bust"
-       stop
-      endif
-      do k=growlo(3),growhi(3)
-      do j=growlo(2),growhi(2)
-      do i=growlo(1),growhi(1)
-
-       if ((level.ge.0).and.(level.lt.finest_level)) then
-        mask(D_DECL(i,j,k))=zero
-       else if (level.eq.finest_level) then
-        
-        do im=1,num_materials
-         LS_local(im)=ls(D_DECL(i,j,k),im)
-        enddo
-        call get_primary_material(dx,LS_local,im_primary)
-        if (is_compressible_mat(im_primary).eq.0) then
-         mask(D_DECL(i,j,k))=zero
-        else if (is_compressible_mat(im_primary).eq.1) then
-         mask(D_DECL(i,j,k))=one
-         do i1=-band_size,band_size
-         do j1=-band_size,band_size
-         do k1=k1_low,k1_high
-          call gridsten_level(xsten,i+i1,j+j1,k+k1,level,nhalf)
-          do dir=1,SDIM
-           xclamped(dir)=xsten(0,dir)
-          enddo
-          ! LS>0 if clamped
-          call SUB_clamped_LS(xclamped,cur_time,LS_clamped, &
-           vel_clamped,temperature_clamped,prescribed_flag,dx)
-
-          if (LS_clamped.ge.zero) then
-           mask(D_DECL(i,j,k))=zero
-          else if (LS_clamped.lt.zero) then
-           do im=1,num_materials
-            LS_local(im)=ls(D_DECL(i+i1,j+j1,k+k1),im)
-           enddo
-           call get_primary_material(dx,LS_local,im_stencil)
-           if (im_stencil.eq.im_primary) then
-            !do nothing
-           else
-            mask(D_DECL(i,j,k))=zero
-           endif
-          else
-           print *,"LS_clamped is NaN ",LS_clamped
-           stop
-          endif
-
-          do iregions=1,number_of_source_regions
-           call SUB_CHARFN_REGION(iregions,xclamped,cur_time,charfn)
-           if (charfn.eq.one) then
-            mask(D_DECL(i,j,k))=zero
-           else if (charfn.eq.zero) then
-            ! do nothing
-           else
-            print *,"charfn invalid"
-            stop
-           endif
-          enddo !iregions=1,number_of_source_regions
-
-         enddo ! k1=k1_low,k1_high
-         enddo ! j1=-band_size,band_size
-         enddo ! i1=-band_size,band_size
-
-        else
-         print *,"is_compressible_mat(im_primary) invalid"
-         print *,"fort_build_maskcons"
-         stop
-        endif
-
-       else
-        print *,"level invalid fort_build_maskcons ",level
-        stop
-       endif
-
-      enddo !k
-      enddo !j
-      enddo !i
-
-      return
-      end subroutine fort_build_maskcons
 
 
 

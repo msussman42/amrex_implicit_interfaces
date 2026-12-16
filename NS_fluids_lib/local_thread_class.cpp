@@ -34,6 +34,8 @@
 #include <algorithm>
 
 int thread_class::nthreads;
+int thread_class::check_mfiter_loops=1; //==1 (full check), ==0 (check is off)
+int thread_class::fillpatch_barriers=1; //==1 (call Barrier), ==0 (no call)
 double thread_class::number_mfiter_loops=0.0;
 std::vector<double> thread_class::tile_d_numPts;
 double thread_class::boxarray_d_numPts=0.0;
@@ -124,3 +126,24 @@ thread_class::sync_tile_d_numPts() {
  }
 
 } // end subroutine thread_class::sync_tile_d_numPts()
+
+//Kourosh Shoele
+//Ashwani Kumar Pal
+//Trent Feldman
+//Henry Bunker
+void 
+thread_class::finish_loop(int caller_loop_id,
+   const std::string& caller_string) {
+
+ sync_tile_d_numPts();
+ if (check_mfiter_loops==1) {
+  amrex::ParallelDescriptor::ReduceRealSum(tile_d_numPts[0]);
+  reconcile_d_numPts(caller_loop_id,caller_string);
+ } else if (check_mfiter_loops==0) {
+  number_mfiter_loops=number_mfiter_loops+1.0;
+ } else
+  amrex::Error("check_mfiter_loops invalid");
+
+} // end subroutine thread_class::finish_loop()
+
+

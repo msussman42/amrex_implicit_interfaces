@@ -199,23 +199,6 @@ extern "C"
     int* bfact_fine);
 
 
-   void fort_build_maskcons(
-    const Real* dx,
-    int* level,
-    int* finest_level,
-    Real* cur_time,
-    const int* domlo,const int* domhi,
-    int* vofbc,
-    Real* maskcov,AMREX_ARLIM_P(maskcovlo),AMREX_ARLIM_P(maskcovhi),
-    Real* masknbr,AMREX_ARLIM_P(masknbrlo),AMREX_ARLIM_P(masknbrhi),
-    Real* mask,AMREX_ARLIM_P(masklo),AMREX_ARLIM_P(maskhi),
-    Real* vfrac,AMREX_ARLIM_P(vfraclo),AMREX_ARLIM_P(vfrachi),
-    const int* tilelo,const int* tilehi,
-    const int* fablo,const int* fabhi,
-    int* bfact,
-    int* bfact_fine);
-
-
    void fort_maketensor(
     int* partid,
     int* level,
@@ -762,8 +745,7 @@ extern "C"
      int* velbc,
      int* divu_outer_sweeps,
      int* num_divu_outer_sweeps,
-     Real* maskCONS,
-     AMREX_ARLIM_P(maskCONSlo),AMREX_ARLIM_P(maskCONShi),
+     int* material_conservation_form,
      int* EILE_flag,
      int* dir_counter,
      int* normdir,
@@ -844,8 +826,7 @@ extern "C"
      int* velbc,
      int* divu_outer_sweeps,
      int* num_divu_outer_sweeps,
-     Real* maskCONS,
-     AMREX_ARLIM_P(maskCONSlo),AMREX_ARLIM_P(maskCONShi),
+     int* material_conservation_form,
      int* EILE_flag,
      int* dir_counter,
      int* normdir,
