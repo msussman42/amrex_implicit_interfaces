@@ -111,6 +111,7 @@ ns.lax_friedrichs_energy=0.0 0.0
 ns.stiffCP=1.4 1.4
 ns.stiffCV=1.0 1.0
 ns.material_type=18 18
+ns.material_conservation_form=1 1
 ns.heatviscconst=0.0 0.0
 ns.viscconst=0.0 0.0 
 ns.denconst=3.857148 3.857148 #density to the left of the shock.
@@ -122,7 +123,7 @@ ns.zblob=0.0
 ns.radblob=0.1 
 ns.denfact=1.0
 ns.velfact=0.0
-ns.probtype=93 #92=>contact is captured, 93=>contact is tracked.
+ns.probtype=92 #92=>contact is captured, 93=>contact is tracked.
 
 #ns.mem_debug = 1
 ns.v = 1
