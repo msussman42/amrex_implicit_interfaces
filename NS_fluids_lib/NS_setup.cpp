@@ -2373,6 +2373,7 @@ NavierStokes::sum_integrated_quantities (
  if (IQ_TOTAL_SUM_COMP!=NS_sumdata_sweep.size())
   amrex::Error("(IQ_TOTAL_SUM_COMP!=NS_sumdata_sweep.size())");
 
+  // calling from: sum_integrated_quantities
   // VOF_Recon_ALL 
   // make_physics_varsALL
   // fort_summass -> stackerror -> get_symmetric_error -> uses mofdata_tess

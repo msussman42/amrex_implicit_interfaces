@@ -1093,6 +1093,9 @@ int NavierStokes::NS_LSA_activate=0;
 int NavierStokes::NS_LSA_max_step_count=0;
 int NavierStokes::NS_LSA_step_count=0;
 
+Real NavierStokes::NS_dt_last_clipped=-1.0;
+Real NavierStokes::NS_dt_last_unclipped=-1.0;
+
 void extra_circle_parameters(
  Real& xblob2,Real& yblob2,Real& zblob2,Real& radblob2,
  Real& xblob3,Real& yblob3,Real& zblob3,Real& radblob3,
@@ -8241,6 +8244,19 @@ int NavierStokes::pattern_test(const std::string& source,
  return return_val;
 } // end subroutine pattern_test
 
+//called from:
+// sum_integrated_quantities
+// prescribe_solid_geometryALL
+// nonlinear_advection (if read_from_CAD()==1)
+// do_the_advance (2 times)
+// prepare_post_process
+//
+// prescribe_solid_geometryALL is called from:
+//  NavierStokes::prepare_post_process -> called from post_init_state 
+//  NavierStokes::prepare_post_process -> called from post_restart
+//  NavierStokes::nonlinear_advection
+//  NavierStokes::advance
+//
 void NavierStokes::init_FSI_GHOST_MAC_MF_ALL(
   int renormalize_flag,
   const std::string& caller_string) {
@@ -8255,6 +8271,7 @@ void NavierStokes::init_FSI_GHOST_MAC_MF_ALL(
  std::string local_caller_string="init_FSI_GHOST_MAC_MF_ALL";
  local_caller_string=caller_string+local_caller_string;
 
+  //output: NS_sumdata
  volWgtSumALL(local_caller_string,fast_mode);
 
  getStateCONDUCTIVITY_ALL();
@@ -23235,6 +23252,7 @@ void NavierStokes::levelCombine(
 
 } // end subroutine levelCombine
 
+//volWgtSum is called from volWgtSumALL (NavierStokes.cpp)
 void NavierStokes::volWgtSum(int isweep,int fast_mode) {
  
  std::string local_caller_string="volWgtSum";
@@ -26185,14 +26203,25 @@ void NavierStokes::post_regrid (int lbase,
 
 } // end subroutine post_regrid
 
+//called from 
+//AmrCore::rewindTimeStep
+//AmrCore::coarseTimeStep
+//dt is the last "dt"
 void NavierStokes::computeNewDt (int finest_level,
   Real& dt,Real stop_time) {
 
  std::string local_caller_string="computeNewDt";
 
+ Real AMR_cumtime=parent->cumTime();
+
+ if (AMR_cumtime>=0.0) {
+  //do nothing
+ } else
+  amrex::Error("AMR_cumtime invalid");
+
  int nsteps=parent->levelSteps(0);
 
- if (nsteps>=0) {
+ if (nsteps>=0) { //sanity check (nsteps can be 0 if LSA)
 
   Real local_fixed_dt;
   Real local_change_max;
@@ -26254,38 +26283,98 @@ void NavierStokes::computeNewDt (int finest_level,
   } else
    amrex::Error("finest_level invalid");
 
-
   if (level==0) {
 
    Real newdt=estTimeStep(local_fixed_dt,local_caller_string);
+
+   const Real eps      = 0.0001*newdt;
+   const Real eps2     = 0.000001*newdt;
+
    if (1==0) {
-    std::cout << "newdt1= " << newdt << '\n';
+    std::cout << "newdt (right after estTimeStep)= " << newdt << '\n';
    }
-   if ((local_fixed_dt==0.0)&&(fixed_dt_velocity==0.0)) {
-    if  (newdt>local_change_max*dt)
-     newdt=local_change_max*dt;
-   } else if ((local_fixed_dt>0.0)||(fixed_dt_velocity>0.0)) {
+
+   const Real check_per = parent->checkPer();
+   const Real plot_per = parent->plotPer();
+
+   if ((local_fixed_dt==0.0)&&
+       (fixed_dt_velocity==0.0)) {
+
+//Kourosh Shoele
+//Ashwani Kumar Pal
+//Trent Feldman
+//Henry Bunker
+//Remark: this code will fail if dt was clipped after the previous step
+//and the current step is the first step after restart.
+
+    int dt_regrow_after_clip=0;
+    if (nsteps>0) {
+
+     if (AMR_cumtime>0.0) {
+      //do nothing
+     } else
+      amrex::Error("AMR_cumtime invalid");
+
+     if (plot_per>0.0) { 
+      int n_new = int((AMR_cumtime+eps ) / plot_per);
+      int n_old = int((AMR_cumtime-newdt+eps) / plot_per);
+      if (n_new>n_old)
+       dt_regrow_after_clip=1;
+     }
+     if (check_per>0.0) { 
+      int n_new = int((AMR_cumtime+eps ) / check_per);
+      int n_old = int((AMR_cumtime-newdt+eps) / check_per);
+      if (n_new>n_old)
+       dt_regrow_after_clip=1;
+     }
+    } else if (nsteps==0) {
+     //do nothing
+    } else
+     amrex::Error("nsteps invalid");
+
+    Real dt_ref=dt;  //the previous dt
+
+    if ((dt_regrow_after_clip==1)&&
+        (parent->AMR_restart_level_steps==nsteps)) {
+     NS_dt_last_clipped=dt;
+     NS_dt_last_unclipped=newdt;
+    }
+
+    if ((dt_regrow_after_clip==1)&&
+        (dt==NS_dt_last_clipped)&&
+        (NS_dt_last_unclipped>dt)) {
+     dt_ref=NS_dt_last_unclipped;
+     if (ParallelDescriptor::IOProcessor()) {
+      std::cout << "computeNewDt: regrow from un-clipped dt= " <<
+       dt_ref << " (clipped dt was " << dt << ")\n";
+     }
+    }
+
+    if (newdt>local_change_max*dt_ref)
+     newdt=local_change_max*dt_ref;
+
+   } else if ((local_fixed_dt>0.0)||
+              (fixed_dt_velocity>0.0)) {
     // do nothing
    } else {
     std::cout << "local_fixed_dt = " << local_fixed_dt << '\n';
     std::cout << "fixed_dt_velocity = " << fixed_dt_velocity << '\n';
     amrex::Error("local_fixed_dt or fixed_dt_velocity invalid");
    }
+
    if (1==0) {
-    std::cout << "newdt2= " << newdt << '\n';
+    std::cout << "newdt (after change_max) = " << newdt << '\n';
    }
 
    Real dt_0=newdt;
+   const Real dt_unclipped=dt_0; // before the stop/check/plot clips below
 
-   const Real eps      = 0.0001*dt_0;
-   const Real eps2     = 0.000001*dt_0;
    upper_slab_time = state[State_Type].slabTime(ns_time_order);
    if (stop_time >= 0.0) {
       if ((upper_slab_time + dt_0) > (stop_time - eps))
           dt_0 = stop_time - upper_slab_time + eps2;
    }
 
-   const Real check_per = parent->checkPer();
    if (check_per > 0.0) {
       int a = int((upper_slab_time + eps ) / check_per);
       int b = int((upper_slab_time + dt_0) / check_per);
@@ -26293,7 +26382,6 @@ void NavierStokes::computeNewDt (int finest_level,
           dt_0 = b * check_per - upper_slab_time;
    }
 
-   const Real plot_per = parent->plotPer();
    if (plot_per > 0.0) {
       int a = int((upper_slab_time + eps ) / plot_per);
       int b = int((upper_slab_time + dt_0) / plot_per);
@@ -26304,7 +26392,10 @@ void NavierStokes::computeNewDt (int finest_level,
     std::cout << "dt_0= " << dt_0 << '\n';
    }
 
-   dt=dt_0;
+   NS_dt_last_unclipped=dt_unclipped;
+   NS_dt_last_clipped=dt_0;
+   dt=dt_0; //dt is the same on all levels.
+
   } else if ((level>0)&&(level<=max_level)) {
    // do nothing
   } else
@@ -26628,7 +26719,7 @@ NavierStokes::volWgtSumALL(
  } else
   amrex::Error("fast_mode invalid");
 
-    // vof,ref cen, order,slope,int
+  // vof,ref cen, order,slope,int
   //output: SLOPE_RECON_MF
  VOF_Recon_ALL(
    local_caller_string, //volWgtSumALL

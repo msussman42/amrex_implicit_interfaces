@@ -68,6 +68,9 @@ public:
 
     int cpu_limit_checkpoint;
 
+    static int AMR_restart_level_steps;
+    static Real AMR_restart_cumtime;
+
     int checkpoint_override;
     int LSA_activate;  // =0, 1, or 2
     int LSA_extra_data;  // =0 or 3

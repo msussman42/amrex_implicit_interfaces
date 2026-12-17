@@ -1611,6 +1611,9 @@ protected:
     static int NS_LSA_max_step_count;
     static int NS_LSA_step_count;
 
+    static Real NS_dt_last_clipped;
+    static Real NS_dt_last_unclipped;
+
     static bool LSA_perturbations_switch; //default is false
 
     static int ns_time_order;

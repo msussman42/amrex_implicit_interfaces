@@ -59,6 +59,9 @@ namespace amrex {
 Vector<BoxArray>       AmrCore::initial_ba;
 Vector<BoxArray>       AmrCore::regrid_ba;
 
+int AmrCore::AMR_restart_level_steps=-1;
+Real AmrCore::AMR_restart_cumtime=-1.0;
+
 
 namespace
 {
@@ -137,12 +140,17 @@ AmrCore::get_slab_dt_type () const
     return slab_dt_type;
 }   
 
+//called from:
+//AmrCore::AmrCore (int checkpoint_override_in) : AmrMesh() 
 void AmrCore::Initialize () {
 
     if (initialized) return;
     //
     // Set all defaults here!!!
     //
+    AMR_restart_level_steps=-1;
+    AMR_restart_cumtime=-1.0;
+
     plot_nfiles              = 64;
     mffile_nstreams          = 1;
     probinit_natonce         = 512;
@@ -1463,6 +1471,12 @@ AmrCore::restart (const std::string& filename)
     } else
      amrex::Error("max_level or mx_lev invalid");
 
+     //level_steps is incremented at the end of AmrCore::timeStep
+     //cumtime is incremented in AmrCore::coarseTimeStep after
+     //AmrCore::timeStep
+    AMR_restart_level_steps=level_steps[0];
+    AMR_restart_cumtime=cumtime;
+
     for (int lev = 0; lev <= finest_level; lev++)
     {
        Box restart_domain(geom[lev].Domain());
@@ -2024,7 +2038,10 @@ AmrCore::coarseTimeStep (Real stop_time,int LSA_current_step_in,
       const int num_per_new = (cumtime+dt_AMR) / check_per;
       if (num_per_old != num_per_new)
 #else
-//Trent and Henry bug fix
+//Kourosh Shoele
+//Ashwani Kumar Pal
+//Trent Feldman
+//Henry Bunker
       Real plot_tol=0.0001*dt_AMR;
       Long num_per_new=(Long) std::floor((cumtime+plot_tol)/check_per); 
       Long num_per_old=
@@ -2102,7 +2119,10 @@ AmrCore::coarseTimeStep (Real stop_time,int LSA_current_step_in,
       const int num_per_new = (cumtime       ) / plot_per;
       if (num_per_old != num_per_new)
 #else
-//Trent and Henry bug fix
+//Kourosh Shoele
+//Ashwani Kumar Pal
+//Trent Feldman
+//Henry Bunker
       Real plot_tol=0.0001*dt_AMR;
       Long num_per_new=(Long) std::floor((cumtime+plot_tol)/plot_per); 
       Long num_per_old=

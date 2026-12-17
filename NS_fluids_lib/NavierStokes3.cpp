@@ -1220,6 +1220,7 @@ void NavierStokes::sub_nonlinear_advection(const std::string& caller_string,
 
    int fast_mode=0;
    setup_integrated_quantities();
+    //calling from: sub_nonlinear_advection
    volWgtSumALL(local_caller_string,fast_mode);
 
    if (ok_copy_FSI_old_to_new()==1) { //stationary solid
