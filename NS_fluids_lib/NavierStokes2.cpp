@@ -1268,9 +1268,7 @@ void NavierStokes::avgDown_and_Copy_localMF(
 
    S_crse_MAC.ParallelCopy(crse_S_fine_MAC,0,scomp_flux,ncomp_flux);
 
-   if (thread_class::fillpatch_barriers==1) {
-    ParallelDescriptor::Barrier();
-   }
+   thread_class::PCOPY_Barrier();
 
    const Box& domain = geom.Domain();
    if (geom.isPeriodic(dir)) {
@@ -1728,9 +1726,7 @@ void NavierStokes::interp_flux_localMF(
    crse_S_fine_MAC.ParallelCopy(*coarse_lev.localMF[coarse_flux_MF+dir],0,0,
     ncomp_flux,0,0,geom.periodicity());
 
-   if (thread_class::fillpatch_barriers==1) {
-    ParallelDescriptor::Barrier();
-   }
+   thread_class::PCOPY_Barrier();
 
    const Real* dx = geom.CellSize();
    const Real* dxc = coarse_lev.geom.CellSize();
@@ -8577,10 +8573,8 @@ void NavierStokes::Sanity_output_zones(
     check_for_NAN(local_caller_string,datamfminus);
    } else
     amrex::Error("data_dir invalid");
- 
-   if (thread_class::fillpatch_barriers==1) {
-    ParallelDescriptor::Barrier();
-   }
+
+   thread_class::PCOPY_Barrier(); 
 
    int bfact=parent->Space_blockingFactor(level);
 

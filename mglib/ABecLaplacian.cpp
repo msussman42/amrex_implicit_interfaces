@@ -808,9 +808,7 @@ ABecLaplacian::makeCoefficients (
 
  crse.ParallelCopy(crse_fine,0,0,nComp_expect);
 
- if (thread_class::fillpatch_barriers==1) {
-  ParallelDescriptor::Barrier();
- }
+ thread_class::PCOPY_Barrier();
 
  if ((avg==0)||(avg==1)) {
   // do nothing
@@ -3882,9 +3880,7 @@ ABecLaplacian::MG_average (MultiFab& c,MultiFab& f,
 
  c.ParallelCopy(crse_S_fine,0,0,nsolve_ABec);
 
- if (thread_class::fillpatch_barriers==1) {
-  ParallelDescriptor::Barrier();
- }
+ thread_class::PCOPY_Barrier();
 
 #if (profile_solver==1)
  bprof.stop();

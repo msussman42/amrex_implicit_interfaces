@@ -131,6 +131,20 @@ thread_class::sync_tile_d_numPts() {
 //Ashwani Kumar Pal
 //Trent Feldman
 //Henry Bunker
+void
+thread_class::PCOPY_Barrier() {
+
+ if (fillpatch_barriers==1) {
+  amrex::ParallelDescriptor::Barrier();
+ } else
+  amrex::Error("must have fillpatch_barriers==1");
+
+} //end subroutine PCOPY_Barrier()
+
+//Kourosh Shoele
+//Ashwani Kumar Pal
+//Trent Feldman
+//Henry Bunker
 void 
 thread_class::finish_loop(int caller_loop_id,
    const std::string& caller_string) {
@@ -140,6 +154,7 @@ thread_class::finish_loop(int caller_loop_id,
   amrex::ParallelDescriptor::ReduceRealSum(tile_d_numPts[0]);
   reconcile_d_numPts(caller_loop_id,caller_string);
  } else if (check_mfiter_loops==0) {
+  amrex::Error("check_mfiter_loops must be 1");
   number_mfiter_loops=number_mfiter_loops+1.0;
  } else
   amrex::Error("check_mfiter_loops invalid");

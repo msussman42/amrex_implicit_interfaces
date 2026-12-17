@@ -27553,9 +27553,7 @@ NavierStokes::level_avgDown_tag(MultiFab& S_crse,MultiFab& S_fine) {
  ns_reconcile_d_num(LOOP_AVGDOWN_TAG,"level_avgDown_tag");
  S_crse.ParallelCopy(crse_S_fine,0,scomp,ncomp);
 
- if (thread_class::fillpatch_barriers==1) {
-  ParallelDescriptor::Barrier();
- }
+ thread_class::PCOPY_Barrier();
 
 } // end subroutine level_avgDown_tag
 
@@ -27668,9 +27666,7 @@ NavierStokes::level_avgDownBURNING(MultiFab& S_crse,MultiFab& S_fine,
  ns_reconcile_d_num(LOOP_AVGDOWN_BURNING,"level_avgDownBURNING");
  S_crse.ParallelCopy(crse_S_fine,0,scomp,ncomp);
 
- if (thread_class::fillpatch_barriers==1) {
-  ParallelDescriptor::Barrier();
- }
+ thread_class::PCOPY_Barrier();
 
 } // end subroutine level_avgDownBURNING
 
@@ -27772,9 +27768,7 @@ NavierStokes::level_avgDownDRAG(MultiFab& S_crse,MultiFab& S_fine) {
  ns_reconcile_d_num(LOOP_AVGDOWN_DRAG,"level_avgDownDRAG");
  S_crse.ParallelCopy(crse_S_fine,0,scomp,ncomp);
 
- if (thread_class::fillpatch_barriers==1) {
-  ParallelDescriptor::Barrier();
- }
+ thread_class::PCOPY_Barrier();
 
 } // end subroutine level_avgDownDRAG
 
@@ -27876,9 +27870,7 @@ NavierStokes::level_avgDownCURV(MultiFab& S_crse,MultiFab& S_fine) {
  ns_reconcile_d_num(LOOP_AVGDOWN_CURV,"level_avgDownCURV");
  S_crse.ParallelCopy(crse_S_fine,0,scomp,ncomp_curv_total);
 
- if (thread_class::fillpatch_barriers==1) {
-  ParallelDescriptor::Barrier();
- }
+ thread_class::PCOPY_Barrier();
 
 } // end subroutine level_avgDownCURV
 
@@ -28005,9 +27997,7 @@ NavierStokes::avgDown(MultiFab& S_crse,MultiFab& S_fine,
  ns_reconcile_d_num(LOOP_AVGDOWN_OR_AVGDOWN_LOW,"avgDown");
  S_crse.ParallelCopy(crse_S_fine,0,scomp,ncomp);
 
- if (thread_class::fillpatch_barriers==1) {
-  ParallelDescriptor::Barrier();
- }
+ thread_class::PCOPY_Barrier();
 
 }  // end subroutine avgDown
 
@@ -28157,9 +28147,7 @@ void NavierStokes::MOFavgDown() {
  ns_reconcile_d_num(LOOP_MOFAVGDOWN,"MOFavgDown");
  S_crse.ParallelCopy(crse_S_fine,0,STATECOMP_MOF,num_materials*ngeom_raw);
 
- if (thread_class::fillpatch_barriers==1) {
-  ParallelDescriptor::Barrier();
- }
+ thread_class::PCOPY_Barrier();
 
 }
 
@@ -28264,9 +28252,7 @@ void NavierStokes::avgDown_refine_density(int im_comp) {
  S_crse.ParallelCopy(crse_S_fine,0,im_comp*ENUM_NUM_REFINE_DENSITY_TYPE,
 		 ENUM_NUM_REFINE_DENSITY_TYPE);
 
- if (thread_class::fillpatch_barriers==1) {
-  ParallelDescriptor::Barrier();
- }
+ thread_class::PCOPY_Barrier();
 
 } // end subroutine avgDown_refine_density
 
@@ -28380,9 +28366,7 @@ void NavierStokes::avgDown_refine_tensor(int scomp) {
  S_crse.ParallelCopy(crse_S_fine,0,scomp,
 		 ENUM_NUM_REFINE_DENSITY_TYPE);
 
- if (thread_class::fillpatch_barriers==1) {
-  ParallelDescriptor::Barrier();
- }
+ thread_class::PCOPY_Barrier();
 
 } // end subroutine avgDown_refine_tensor
 
@@ -28494,9 +28478,7 @@ void NavierStokes::avgDown_refine_tensor_localMF(int scomp,
  S_crse->ParallelCopy(crse_S_fine,0,scomp,
 		 ENUM_NUM_REFINE_DENSITY_TYPE);
 
- if (thread_class::fillpatch_barriers==1) {
-  ParallelDescriptor::Barrier();
- }
+ thread_class::PCOPY_Barrier();
 
 } // end subroutine avgDown_refine_tensor_localMF
 
@@ -28594,9 +28576,7 @@ void NavierStokes::avgDownError() {
  ns_reconcile_d_num(LOOP_ERRORAVGDOWN,"avgDownError");
  S_crse.ParallelCopy(crse_S_fine,0,STATECOMP_ERR,1);
 
- if (thread_class::fillpatch_barriers==1) {
-  ParallelDescriptor::Barrier();
- }
+ thread_class::PCOPY_Barrier();
 
 } // end subroutine avgDownError
 

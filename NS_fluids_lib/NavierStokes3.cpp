@@ -179,9 +179,7 @@ NavierStokes::avgDownEdge(
 
  S_crse.ParallelCopy(crse_S_fine_MAC,0,scomp,ncomp);
 
- if (thread_class::fillpatch_barriers==1) {
-  ParallelDescriptor::Barrier();
- }
+ thread_class::PCOPY_Barrier();
 
  const Box& domain = geom.Domain();
 
@@ -5713,9 +5711,7 @@ void NavierStokes::avgDownColor(int idx_color,int idx_type) {
    MFInfo().SetTag("type_coarse_fine"),FArrayBoxFactory());
  type_coarse_fine.ParallelCopy(*localMF[idx_type],0,0,1);
 
- if (thread_class::fillpatch_barriers==1) {
-  ParallelDescriptor::Barrier();
- }
+ thread_class::PCOPY_Barrier();
 
  int bfact=parent->Space_blockingFactor(level);
  int bfact_f=parent->Space_blockingFactor(level+1);

@@ -33,6 +33,7 @@ class thread_class {
   static void finish_loop(
     int caller_loop_id,
     const std::string& caller_string);
+  static void PCOPY_Barrier();
 };
 
 #endif /*LOCAL_THREAD_CLASS_H*/
