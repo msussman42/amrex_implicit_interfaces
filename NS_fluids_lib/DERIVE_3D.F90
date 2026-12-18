@@ -1295,8 +1295,6 @@ stop
       subroutine fort_derconductivity( &
        NS_sumdata_size, &
        NS_sumdata, &
-       ncomp_sum_int_user1, &
-       ncomp_sum_int_user2, &
        level, &
        finest_level, &
        im_parm, & ! =1..num_materials
@@ -1318,9 +1316,6 @@ stop
 
       IMPLICIT NONE
 
-      integer, INTENT(in) :: ncomp_sum_int_user1
-      integer, INTENT(in) :: ncomp_sum_int_user2
-      integer :: ncomp_sum_int_user12
       integer, INTENT(in) :: NS_sumdata_size
       integer, INTENT(in) :: level
       integer, INTENT(in) :: finest_level
@@ -1383,7 +1378,6 @@ stop
       integer near_interface
       real(amrex_real) nrm(SDIM)
 
-      ncomp_sum_int_user12=ncomp_sum_int_user1+ncomp_sum_int_user2
       if (NS_sumdata_size.ne.IQ_TOTAL_SUM_COMP) then
        print *,"mismatch between NS_sumdata_size and IQ_TOTAL_SUM_COMP"
        stop
@@ -1490,8 +1484,8 @@ stop
        enddo
         !fort_derconductivity
        call get_primary_material_VFRAC( &
-             VFRAC, &
-             im_primary_center)
+          VFRAC, &
+          im_primary_center)
 
        do dir=1,SDIM
         ii=0
@@ -1521,8 +1515,8 @@ stop
          enddo
           !fort_derconductivity
          call get_primary_material_VFRAC( &
-             VFRAC, &
-             im_primary_side)
+           VFRAC, &
+           im_primary_side)
 
          near_interface=0
          do dir_local=1,SDIM
@@ -1578,8 +1572,8 @@ stop
           enddo
            !fort_derconductivity
           call get_primary_material_VFRAC( &
-                 VFRAC, &
-                 im_primary_probe)
+             VFRAC, &
+             im_primary_probe)
           if ((is_rigid(im_primary_probe).eq.1).or. &
               (im_primary_probe.ne.im_parm)) then
            near_interface=0

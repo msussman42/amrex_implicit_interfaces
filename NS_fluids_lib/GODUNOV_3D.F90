@@ -10467,8 +10467,6 @@ stop
        law_of_the_wall, &
        NS_sumdata_size, &
        NS_sumdata, &
-       ncomp_sum_int_user1, &
-       ncomp_sum_int_user2, &
        wall_model_velocity, &
        im_solid_map, &
        level, &
@@ -10498,9 +10496,6 @@ stop
 
       IMPLICIT NONE
 
-      integer, INTENT(in) :: ncomp_sum_int_user1
-      integer, INTENT(in) :: ncomp_sum_int_user2
-      integer :: ncomp_sum_int_user12
       integer, INTENT(in) :: data_dir
       integer, INTENT(in) :: nhistory
       integer, INTENT(in) :: level,finest_level
@@ -10603,18 +10598,16 @@ stop
       integer nhistory_sub
       type(law_of_wall_parm_type) :: law_of_wall_parm
 
-      ncomp_sum_int_user12=ncomp_sum_int_user1+ncomp_sum_int_user2
-
       if (bfact.lt.1) then
-       print *,"bfact too small"
+       print *,"bfact too small fort_wallfunction ",bfact
        stop
       endif
       if ((level.lt.0).or.(level.gt.finest_level)) then
-       print *,"level invalid in wallfunction"
+       print *,"level invalid in wallfunction ",level
        stop
       endif
       if (num_state_base.ne.2) then
-       print *,"num_state_base invalid"
+       print *,"num_state_base invalid wallfunction ",num_state_base
        stop
       endif
       if (ngrow_distance.ge.4) then
@@ -10624,13 +10617,13 @@ stop
        stop
       endif
       if (nden.ne.num_materials*num_state_material) then
-       print *,"nden invalid"
+       print *,"nden invalid fort_wallfunction ",nden
        stop
       endif
       if ((nparts.ge.0).and.(nparts.le.num_materials)) then 
        ! do nothing
       else
-       print *,"nparts invalid fort_wallfunction"
+       print *,"nparts invalid fort_wallfunction ",nparts
        stop
       endif
       if ((nparts_ghost.ge.1).and. &
@@ -10638,14 +10631,14 @@ stop
           (nparts_ghost.ge.nparts)) then 
        ! do nothing
       else
-       print *,"nparts_ghost invalid fort_wallfunction"
+       print *,"nparts_ghost invalid fort_wallfunction ",nparts_ghost
        stop
       endif
 
       if ((nparts_ghost.eq.nparts).or.(nparts_ghost.eq.1)) then
        ! do nothing
       else
-       print *,"nparts_ghost invalid"
+       print *,"nparts_ghost invalid (2)"
        stop
       endif
       if (NS_sumdata_size.ne.IQ_TOTAL_SUM_COMP) then
@@ -10659,7 +10652,7 @@ stop
       if (nhistory.eq.nparts_ghost*nhistory_sub) then
        ! do nothing
       else
-       print *,"nhistory invalid"
+       print *,"nhistory invalid fort_wallfunction"
        stop
       endif
 
@@ -10703,7 +10696,7 @@ stop
            (law_of_the_wall(im).eq.2)) then  ! ZEYU (GNBC) 
         ! do nothing
        else
-        print *,"law_of_the_wall invalid"
+        print *,"law_of_the_wall invalid ",law_of_the_wall
         stop
        endif
       enddo ! im=1..num_materials
@@ -10795,7 +10788,8 @@ stop
                   ufluid(D_DECL(i-ii,j-jj,k-kk),dir))
          enddo
         else
-         print *,"expecting nparts_ghost=1: ",nparts_ghost
+         print *,"expecting nparts_ghost=1 fort_wallfunction ", &
+              nparts_ghost
          stop
         endif
        else if ((nparts.ge.1).and.(nparts.le.num_materials)) then
@@ -10847,7 +10841,7 @@ stop
          side_image=-1
          im_fluid=-1
 
-         if (is_lag_part(im_solid).eq.1) then
+         if (is_lag_part(im_solid).eq.1) then !sanity check
 
           ! law of wall or dynamic contact angle treatment
           ! only for rigid substrates; not flexible substrates.
@@ -10979,7 +10973,7 @@ stop
             if ((im_fluid.ge.1).and.(im_fluid.le.num_materials)) then
 
              if (law_of_the_wall(im_fluid).eq.0) then
-                     ! do nothing
+              ! do nothing
              else if ((law_of_the_wall(im_fluid).eq.1).or. & !CODY(turbulent)
                       (law_of_the_wall(im_fluid).eq.2)) then !ZEYU(GNBC)
 
@@ -11063,12 +11057,14 @@ stop
 
               history_dat(D_DECL(i,j,k), &
                 (partid-1)*nhistory_sub+nhistory_sub)=angle_ACT_cell
+
              else
-              print *,"law_of_the_wall(im_fluid) invalid"
+              print *,"law_of_the_wall(im_fluid) invalid ",law_of_the_wall
               stop
              endif
+
             else
-             print *,"im_fluid invalid"
+             print *,"im_fluid invalid ",im_fluid
              stop
             endif
            
@@ -11091,9 +11087,10 @@ stop
              is_lag_part(im_solid)
           stop
          endif
+
         enddo ! partid=1..nparts
        else
-        print *,"nparts invalid: ",nparts
+        print *,"nparts invalid fort_wallfunction: ",nparts
         stop
        endif
       enddo ! k
@@ -11152,10 +11149,12 @@ stop
            ufluid(DIMV(ufluid),STATE_NCOMP_VEL+STATE_NCOMP_PRES) ! u,v,w,p
       real(amrex_real), pointer :: ufluid_ptr(D_DECL(:,:,:),:)
 
-      real(amrex_real), INTENT(in), target :: usolid(DIMV(usolid),nparts_ghost*SDIM) 
+      real(amrex_real), INTENT(in), target :: &
+           usolid(DIMV(usolid),nparts_ghost*SDIM) 
       real(amrex_real), pointer :: usolid_ptr(D_DECL(:,:,:),:)
 
-      real(amrex_real), INTENT(out),target :: ughost(DIMV(ughost),nparts_ghost*SDIM) 
+      real(amrex_real), INTENT(out),target :: &
+           ughost(DIMV(ughost),nparts_ghost*SDIM) 
       real(amrex_real), pointer :: ughost_ptr(D_DECL(:,:,:),:)
 
       integer i,j,k
@@ -11166,28 +11165,28 @@ stop
 
 
       if (bfact.lt.1) then
-       print *,"bfact too small"
+       print *,"bfact too small fort_wallfunction_predict ",bfact
        stop
       endif
       if ((level.lt.0).or.(level.gt.finest_level)) then
-       print *,"level invalid in wallfunction_predict"
+       print *,"level invalid in wallfunction_predict ",level
        stop
       endif
       if (num_state_base.ne.2) then
-       print *,"num_state_base invalid"
+       print *,"num_state_base invalid wallfunction_predict ",num_state_base
        stop
       endif
       if (ngrow_distance.ge.4) then
        ! do nothing
       else
-       print *,"ngrow_distance invalid"
+       print *,"ngrow_distance invalid wallfunction_predict ",ngrow_distance
        stop
       endif
 
       if ((nparts.ge.0).and.(nparts.le.num_materials)) then 
        ! do nothing
       else
-       print *,"nparts invalid fort_wallfunction_predict"
+       print *,"nparts invalid fort_wallfunction_predict ",nparts
        stop
       endif
       if ((nparts_ghost.ge.1).and. &
@@ -11195,26 +11194,26 @@ stop
           (nparts_ghost.ge.nparts)) then 
        ! do nothing
       else
-       print *,"nparts_ghost invalid fort_wallfunction"
+       print *,"nparts_ghost invalid fort_wallfunction_predict ",nparts_ghost
        stop
       endif
 
       if ((nparts_ghost.eq.nparts).or.(nparts_ghost.eq.1)) then
        ! do nothing
       else
-       print *,"nparts_ghost invalid"
+       print *,"nparts_ghost invalid (2)"
        stop
       endif
       if (dt.gt.zero) then
        ! do nothing
       else
-       print *,"dt invalid"
+       print *,"dt invalid fort_wallfunction_predict ",dt
        stop
       endif 
       if (time.ge.zero) then
        ! do nothing
       else
-       print *,"time invalid"
+       print *,"time invalid fort_wallfunction_predict ",time
        stop
       endif 
 
@@ -11264,7 +11263,8 @@ stop
                   ufluid(D_DECL(i-ii,j-jj,k-kk),dir))
          enddo
         else
-         print *,"nparts_ghost invalid"
+         print *,"expecting nparts_ghost=1 fort_wallfunction_predict ", &
+              nparts_ghost
          stop
         endif
        else if ((nparts.ge.1).and.(nparts.le.num_materials)) then
@@ -11280,7 +11280,7 @@ stop
 
         enddo ! partid=1..nparts
        else
-        print *,"nparts invalid"
+        print *,"nparts invalid fort_wallfunction_predict"
         stop
        endif
       enddo ! k

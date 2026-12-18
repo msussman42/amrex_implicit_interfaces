@@ -8123,7 +8123,7 @@ void NavierStokes::init_FSI_GHOST_MAC_MF_predict() {
      (ngrow_distance<=64)) {
   // do nothing
  } else
-  amrex::Error("ngrow_distance invalid");
+  amrex::Error("ngrow_distance invalid init_FSI_GHOST_MAC_MF_predict");
 
  int nparts_ghost=nparts;
  if (nparts==0) {
@@ -8131,7 +8131,7 @@ void NavierStokes::init_FSI_GHOST_MAC_MF_predict() {
  } else if ((nparts>=1)&&(nparts<=num_materials)) {
   // do nothing
  } else {
-  amrex::Error("nparts invalid");
+  amrex::Error("nparts invalid init_FSI_GHOST_MAC_MF_predict");
  }
 
  for (int data_dir=0;data_dir<AMREX_SPACEDIM;data_dir++) { 
@@ -8150,7 +8150,7 @@ void NavierStokes::init_FSI_GHOST_MAC_MF_predict() {
  MultiFab& S_new=get_new_data(State_Type,project_slab_step+1);
  int nstate=STATE_NCOMP;
  if (nstate!=S_new.nComp())
-  amrex::Error("nstate invalid");
+  amrex::Error("nstate invalid init_FSI_GHOST_MAC_MF_predict");
 
  MultiFab* solid_vel_mf;
  if (nparts==0) {
@@ -8159,12 +8159,12 @@ void NavierStokes::init_FSI_GHOST_MAC_MF_predict() {
     STATE_NCOMP_VEL,
     cur_time_slab);
   } else
-   amrex::Error("nparts_ghost invalid");
+   amrex::Error("nparts_ghost invalid init_FSI_GHOST_MAC_MF_predict");
  } else if (nparts>0) {
   solid_vel_mf=getStateSolid(ngrow_distance,0,
     nparts*AMREX_SPACEDIM,cur_time_slab);
  } else
-  amrex::Error("nparts invalid");
+  amrex::Error("nparts invalid init_FSI_GHOST_MAC_MF_predict");
 
   // velocity and pressure
  MultiFab* fluid_vel_mf=getState(ngrow_distance,STATECOMP_VEL,
@@ -8203,6 +8203,7 @@ void NavierStokes::init_FSI_GHOST_MAC_MF_predict() {
     int tid_current=ns_thread();
     thread_class::tile_d_numPts[tid_current]+=tilegrid.d_numPts();
 
+     //fort_wallfunction_predict is declared in: GODUNOV_3D.F90
     fort_wallfunction_predict( 
      &data_dir,
      im_solid_map.dataPtr(),
@@ -8265,122 +8266,152 @@ void NavierStokes::init_FSI_GHOST_MAC_MF_ALL(
  if (level!=0)
   amrex::Error("level invalid init_FSI_GHOST_MAC_MF_ALL");
 
- setup_integrated_quantities();
- int fast_mode=1;
-
  std::string local_caller_string="init_FSI_GHOST_MAC_MF_ALL";
  local_caller_string=caller_string+local_caller_string;
 
+ int fast_mode=1;
+
+ FIX ME
+ setup_integrated_quantities(fast_mode);
+
+ FIX ME fast_mode=1 should just mean to get the maximum temperature and the
+ volume fractions (for finding probes)
   //output: NS_sumdata
  volWgtSumALL(local_caller_string,fast_mode);
 
+  //NavierStokes::getStateCONDUCTIVITY_ALL declared in NavierStokes2.cpp
+  //input: NS_sumdata
  getStateCONDUCTIVITY_ALL();
 
- for (int ilev=level;ilev<=finest_level;ilev++) {
-  NavierStokes& ns_level=getLevel(ilev);
-  int dealloc_history=0;
-  ns_level.init_FSI_GHOST_MAC_MF(dealloc_history);
- } // ilev=level...finest_level
+ int law_of_the_wall_active=0;
+ for (int im=0;im<num_materials;im++) {
+  if (law_of_the_wall[im]==0) {
+   //do nothing
+  } else if (law_of_the_wall[im]==1) { //CODY(turbulent)
+   law_of_the_wall_active=1;
+  } else if (law_of_the_wall[im]==2) { //ZEYU(GNBC)
+   law_of_the_wall_active=1;
+  } else
+   amrex::Error("law_of_the_wall invalid");
+ } //for (int im=0;im<num_materials;im++) 
 
-  // GNBC DEBUGGING
-  //    --------------
-  //    | Image cell |
-  //    ------|-------   | = interface cell on MAC grid.
-  //    | solid cell |   LS_solid(x_image)<0  LS_solid(x_solid)>0
-  //    --------------
-  //
-  //    angle = angle measured at the solid normal probe in the fluid
-  //    region   grad LS_solid dot grad LS_fluid = cos(theta) ?
+ if (law_of_the_wall_active==0) {
 
- if ((renormalize_flag==RENORMALIZE_PRESCRIBE_SOLID_AND_ANGLE)||
-     (renormalize_flag==RENORMALIZE_PRESCRIBE_SOLID_VELOCITY)) {
-  if (pattern_test(local_caller_string,"nonlinear_advection")==1) {
-   if (pattern_test(local_caller_string,"prescribe_solid_geometryALL")==1) {
+  for (int ilev=level;ilev<=finest_level;ilev++) {
+   NavierStokes& ns_level=getLevel(ilev);
+   ns_level.init_FSI_GHOST_MAC_MF_predict();
+  } // ilev=level...finest_level
 
-    for (int data_dir=0;data_dir<AMREX_SPACEDIM;data_dir++) {
+ } else if (law_of_the_wall_active==1) {
 
-     //mat<stuff>.tec has reconstructed interface.
-     // (visit can open ascii surface mesh files)
-     //
-     //MAC grid law of the wall information.
-     //WALLFUNCTION<stuff>.plt (visit can open binary tecplot files)
-     if (1==0) {
-      writeSanityCheckData(
-       "WALLFUNCTION",
-       "GNBC DEBUGGING velINT,imgVR,solVR,angle",
-       local_caller_string,
-       HISTORY_MAC_MF+data_dir, // tower_mf_id
-       //velINT,image vel,velsol,image vel raster,velsol raster,angle
-       localMF[HISTORY_MAC_MF+data_dir]->nComp(), 
-       HISTORY_MAC_MF+data_dir,
-       -1,  // State_Type==-1 
-       data_dir,
-       parent->levelSteps(0)); 
-     }
+  for (int ilev=level;ilev<=finest_level;ilev++) {
+   NavierStokes& ns_level=getLevel(ilev);
+   int dealloc_history=0;
+   ns_level.init_FSI_GHOST_MAC_MF(dealloc_history);
+  } // ilev=level...finest_level
 
-     if (visual_WALLVEL_plot_int>0) {
-      if (very_last_sweep==1) {
-       int nsteps=parent->levelSteps(0)+1; // nsteps==0 very first step.
-       int ratio=nsteps/visual_WALLVEL_plot_int;
-       ratio=ratio*visual_WALLVEL_plot_int;
-       if (ratio==nsteps) {
+   // GNBC DEBUGGING
+   //    --------------
+   //    | Image cell |
+   //    ------|-------   | = interface cell on MAC grid.
+   //    | solid cell |   LS_solid(x_image)<0  LS_solid(x_solid)>0
+   //    --------------
+   //
+   //    angle = angle measured at the solid normal probe in the fluid
+   //    region   grad LS_solid dot grad LS_fluid = cos(theta) ?
 
-        int nparts=im_solid_map.size();
-        int nparts_def=nparts;
-        if (nparts==0) {
-         nparts_def=1;
-        } else if ((nparts>=1)&&(nparts<=num_materials)) {
+  if ((renormalize_flag==RENORMALIZE_PRESCRIBE_SOLID_AND_ANGLE)||
+      (renormalize_flag==RENORMALIZE_PRESCRIBE_SOLID_VELOCITY)) {
+   if (pattern_test(local_caller_string,"nonlinear_advection")==1) {
+    if (pattern_test(local_caller_string,"prescribe_solid_geometryALL")==1) {
+
+     for (int data_dir=0;data_dir<AMREX_SPACEDIM;data_dir++) {
+
+      //mat<stuff>.tec has reconstructed interface.
+      // (visit can open ascii surface mesh files)
+      //
+      //MAC grid law of the wall information.
+      //WALLFUNCTION<stuff>.plt (visit can open binary tecplot files)
+      if (1==0) {
+       writeSanityCheckData(
+        "WALLFUNCTION",
+        "GNBC DEBUGGING velINT,imgVR,solVR,angle",
+        local_caller_string,
+        HISTORY_MAC_MF+data_dir, // tower_mf_id
+        //velINT,image vel,velsol,image vel raster,velsol raster,angle
+        localMF[HISTORY_MAC_MF+data_dir]->nComp(), 
+        HISTORY_MAC_MF+data_dir,
+        -1,  // State_Type==-1 
+        data_dir,
+        parent->levelSteps(0)); 
+      }
+
+      if (visual_WALLVEL_plot_int>0) {
+       if (very_last_sweep==1) {
+        int nsteps=parent->levelSteps(0)+1; // nsteps==0 very first step.
+        int ratio=nsteps/visual_WALLVEL_plot_int;
+        ratio=ratio*visual_WALLVEL_plot_int;
+        if (ratio==nsteps) {
+
+         int nparts=im_solid_map.size();
+         int nparts_def=nparts;
+         if (nparts==0) {
+          nparts_def=1;
+         } else if ((nparts>=1)&&(nparts<=num_materials)) {
+          //do nothing
+         } else
+          amrex::Error("nparts invalid");
+
+         if (localMF[FSI_GHOST_MAC_MF+data_dir]->nComp()!= 
+             nparts_def*AMREX_SPACEDIM)
+          amrex::Error("localMF[FSI_GHOST_MAC_MF+data_dir]->nComp() bad");
+         if (localMF[FSI_GHOST_MAC_MF+data_dir]->nGrow()!=0)
+          amrex::Error("localMF[FSI_GHOST_MAC_MF+data_dir]->nGrow()!=0");
+
+         //MAC grid rasterized solid boundary condition.
+         //WALLVEL<stuff>.plt (visit can open binary tecplot files)
+         writeSanityCheckData(
+          "WALLVEL",
+          "init_FSI_GHOST_MAC_MF_ALL, FSI_GHOST_MAC_MF",//fictitious sol vel
+          local_caller_string,
+          FSI_GHOST_MAC_MF+data_dir, //tower_mf_id
+          localMF[FSI_GHOST_MAC_MF+data_dir]->nComp(),
+          FSI_GHOST_MAC_MF+data_dir,
+          -1,  // State_Type==-1 
+          data_dir,
+          nsteps); 
+        } else if (ratio<nsteps) {
          //do nothing
-        } else
-         amrex::Error("nparts invalid");
+        } else {
+         std::cout << "ratio= " << ratio << '\n';
+         std::cout << "nsteps= " << nsteps << '\n';
+         amrex::Error("ratio or nsteps invalid");
+        }
 
-        if (localMF[FSI_GHOST_MAC_MF+data_dir]->nComp()!= 
-            nparts_def*AMREX_SPACEDIM)
-         amrex::Error("localMF[FSI_GHOST_MAC_MF+data_dir]->nComp() bad");
-        if (localMF[FSI_GHOST_MAC_MF+data_dir]->nGrow()!=0)
-         amrex::Error("localMF[FSI_GHOST_MAC_MF+data_dir]->nGrow()!=0");
-
-        //MAC grid rasterized solid boundary condition.
-        //WALLVEL<stuff>.plt (visit can open binary tecplot files)
-        writeSanityCheckData(
-         "WALLVEL",
-         "init_FSI_GHOST_MAC_MF_ALL, FSI_GHOST_MAC_MF",//fictitious sol vel
-         local_caller_string,
-         FSI_GHOST_MAC_MF+data_dir, //tower_mf_id
-         localMF[FSI_GHOST_MAC_MF+data_dir]->nComp(),
-         FSI_GHOST_MAC_MF+data_dir,
-         -1,  // State_Type==-1 
-         data_dir,
-         nsteps); 
-       } else if (ratio<nsteps) {
-        //do nothing
-       } else {
-        std::cout << "ratio= " << ratio << '\n';
-        std::cout << "nsteps= " << nsteps << '\n';
-        amrex::Error("ratio or nsteps invalid");
-       }
-
-      } else if (very_last_sweep==0) {
+       } else if (very_last_sweep==0) {
+        // do nothing
+       } else
+        amrex::Error("very_last_sweep invalid");
+      } else if (visual_WALLVEL_plot_int==0) {
        // do nothing
       } else
-       amrex::Error("very_last_sweep invalid");
-     } else if (visual_WALLVEL_plot_int==0) {
-      // do nothing
-     } else
-      amrex::Error("visual_WALLVEL_plot_int invalid");
-    } //data_dir=0..sdim-1
-   } // called from prescribe_solid_geometryALL?
-  } // called from nonlinear_advection?
- } else if (renormalize_flag==RENORMALIZE_ONLY) {
-  //do nothing
- } else {
-  std::cout << "renormalize_flag= " << renormalize_flag << '\n';
-  amrex::Error("renormalize_flag invalid");
- }
+       amrex::Error("visual_WALLVEL_plot_int invalid");
+     } //data_dir=0..sdim-1
+    } // called from prescribe_solid_geometryALL?
+   } // called from nonlinear_advection?
+  } else if (renormalize_flag==RENORMALIZE_ONLY) {
+   //do nothing
+  } else {
+   std::cout << "renormalize_flag= " << renormalize_flag << '\n';
+   amrex::Error("renormalize_flag invalid");
+  }
 			 
- for (int data_dir=0;data_dir<AMREX_SPACEDIM;data_dir++) {
-  delete_array(HISTORY_MAC_MF+data_dir);
- }
+  for (int data_dir=0;data_dir<AMREX_SPACEDIM;data_dir++) {
+   delete_array(HISTORY_MAC_MF+data_dir);
+  }
+
+ } else
+  amrex::Error("law_of_the_wall_active invalid");
 
 } // end subroutine init_FSI_GHOST_MAC_MF_ALL
 
@@ -8392,6 +8423,12 @@ void NavierStokes::init_FSI_GHOST_MAC_MF(int dealloc_history) {
  int nparts=im_solid_map.size();
  bool use_tiling=ns_tiling;
 
+ if ((ngrow_distance>=4)&&
+     (ngrow_distance<=64)) {
+  // do nothing
+ } else
+  amrex::Error("ngrow_distance invalid init_FSI_GHOST_MAC_MF");
+
  std::string local_caller_string="init_FSI_GHOST_MAC_MF";
 
  int nparts_ghost=nparts;
@@ -8400,7 +8437,7 @@ void NavierStokes::init_FSI_GHOST_MAC_MF(int dealloc_history) {
  } else if ((nparts>=1)&&(nparts<=num_materials)) {
   // do nothing
  } else {
-  amrex::Error("nparts invalid");
+  amrex::Error("nparts invalid init_FSI_GHOST_MAC_MF");
  }
 
  for (int data_dir=0;data_dir<AMREX_SPACEDIM;data_dir++) { 
@@ -8419,13 +8456,7 @@ void NavierStokes::init_FSI_GHOST_MAC_MF(int dealloc_history) {
  MultiFab& S_new=get_new_data(State_Type,project_slab_step+1);
  int nstate=STATE_NCOMP;
  if (nstate!=S_new.nComp())
-  amrex::Error("nstate invalid");
-
- if ((ngrow_distance>=4)&&
-     (ngrow_distance<=64)) {
-  // do nothing
- } else
-  amrex::Error("ngrow_distance invalid");
+  amrex::Error("nstate invalid init_FSI_GHOST_MAC_MF");
 
   // usolid_law_of_the_wall,
   // uimage raster,usolid raster,angle_ACT_cell
@@ -8435,19 +8466,21 @@ void NavierStokes::init_FSI_GHOST_MAC_MF(int dealloc_history) {
  MultiFab* solid_vel_mf;
  if (nparts==0) {
   if (nparts_ghost==1) {
-   solid_vel_mf=getState(ngrow_distance,0,AMREX_SPACEDIM,
+   solid_vel_mf=getState(ngrow_distance,STATECOMP_VEL,
+    STATE_NCOMP_VEL,
     cur_time_slab);
   } else
-   amrex::Error("nparts_ghost invalid");
+   amrex::Error("nparts_ghost invalid init_FSI_GHOST_MAC_MF");
  } else if (nparts>0) {
   solid_vel_mf=getStateSolid(ngrow_distance,0,
     nparts*AMREX_SPACEDIM,cur_time_slab);
  } else
-  amrex::Error("nparts invalid");
+  amrex::Error("nparts invalid init_FSI_GHOST_MAC_MF");
 
   // velocity and pressure
  MultiFab* fluid_vel_mf=getState(ngrow_distance,STATECOMP_VEL,
-   STATE_NCOMP_VEL+STATE_NCOMP_PRES,cur_time_slab);
+   STATE_NCOMP_VEL+STATE_NCOMP_PRES,
+   cur_time_slab);
 
   // temperature and density for all of the materials.
  int nden=num_materials*num_state_material;
@@ -8456,12 +8489,6 @@ void NavierStokes::init_FSI_GHOST_MAC_MF(int dealloc_history) {
   // do nothing
  } else
   amrex::Error("state_var_mf->nComp()!=nden");
-
- if ((ngrow_distance>=4)&&
-     (ngrow_distance<=64)) {
-  // do nothing
- } else
-  amrex::Error("ngrow_distance invalid");
 
  getStateDist_localMF(LS_NRM_CP_MF,ngrow_distance,cur_time_slab,
   		      local_caller_string);
@@ -8570,8 +8597,6 @@ void NavierStokes::init_FSI_GHOST_MAC_MF(int dealloc_history) {
      law_of_the_wall.dataPtr(),
      &local_sumdata_size,
      NS_sumdata.dataPtr(),
-     &ncomp_sum_int_user1,
-     &ncomp_sum_int_user2,
      wall_model_velocity.dataPtr(),
      im_solid_map.dataPtr(),
      &level,
@@ -26713,6 +26738,7 @@ NavierStokes::volWgtSumALL(
  }
 
  if (fast_mode==1) {
+	 FIX ME is this needed for just the max wall temperature?
   init_FSI_GHOST_MAC_MF_ALL_predict();
  } else if (fast_mode==0) {
   // do nothing
@@ -26760,6 +26786,7 @@ NavierStokes::volWgtSumALL(
   // delete_array(CELLTENSOR_MF);
   // delete_array(FACETENSOR_MF);
   //
+ FIX ME is this needed for fast_mode==1
   init_gradu_tensor_and_material_visc_ALL(local_caller_string);
  } else
   amrex::Error("fast_mode invalid");
@@ -26997,6 +27024,7 @@ NavierStokes::volWgtSumALL(
  } else
   amrex::Error("num_materials_viscoelastic invalid:volWgtSumALL");
 
+ FIX ME is this needed to be created in the first place if fast_mode==1?
  delete_array(CELLTENSOR_MF);
  delete_array(FACETENSOR_MF);
 

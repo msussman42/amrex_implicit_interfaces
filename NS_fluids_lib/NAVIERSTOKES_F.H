@@ -502,8 +502,8 @@ extern "C" {
      int* tid,
      int* level,
      int* finest_level,
-     int* ncomp_sum_int_user1,
-     int* ncomp_sum_int_user2,
+     int* ncomp_sum_int_user1, //fort_summass
+     int* ncomp_sum_int_user2, //fort_summass
      int* adapt_quad_depth,
      int* slice_dir,Real* xslice,
      Real* problo,Real* probhi,

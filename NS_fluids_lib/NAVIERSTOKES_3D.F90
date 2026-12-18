@@ -7315,8 +7315,8 @@ END SUBROUTINE SIMP
         tid, &
         level, &
         finest_level, &
-        ncomp_sum_int_user1, &
-        ncomp_sum_int_user2, &
+        ncomp_sum_int_user1, & !fort_summass
+        ncomp_sum_int_user2, & !fort_summass
         adapt_quad_depth, &
         slice_dir,xslice, &
         problo,probhi, &
@@ -7356,9 +7356,9 @@ END SUBROUTINE SIMP
 
       IMPLICIT NONE
 
-      integer, INTENT(in) :: ncomp_sum_int_user1
-      integer, INTENT(in) :: ncomp_sum_int_user2
-      integer :: ncomp_sum_int_user12
+      integer, INTENT(in) :: ncomp_sum_int_user1 !fort_summass
+      integer, INTENT(in) :: ncomp_sum_int_user2 !fort_summass
+      integer :: ncomp_sum_int_user12 !fort_summass
       integer, INTENT(in) :: tid
       integer, INTENT(in) :: level
       integer, INTENT(in) :: finest_level

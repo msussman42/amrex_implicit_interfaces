@@ -10817,8 +10817,10 @@ void NavierStokes::getStateCONDUCTIVITY(Vector<Real> max_density) {
 
    const Real* xlo = grid_loc[gridno].lo();
 
-   FArrayBox& conductivity_fab=(*localMF[CELL_CONDUCTIVITY_MATERIAL_MF])[mfi];
-   FArrayBox& conductivity_lf_fab=(*localMF[CELL_CONDUCTIVITY_MATERIAL_LF_MF])[mfi];
+   FArrayBox& conductivity_fab=
+      (*localMF[CELL_CONDUCTIVITY_MATERIAL_MF])[mfi];
+   FArrayBox& conductivity_lf_fab=
+      (*localMF[CELL_CONDUCTIVITY_MATERIAL_LF_MF])[mfi];
 
    FArrayBox& eosfab=(*EOSdata)[mfi];
 
@@ -10837,8 +10839,6 @@ void NavierStokes::getStateCONDUCTIVITY(Vector<Real> max_density) {
    fort_derconductivity(
      &local_sumdata_size,
      NS_sumdata.dataPtr(),
-     &ncomp_sum_int_user1,
-     &ncomp_sum_int_user2,
      &level,
      &finest_level,
      &fortran_im,
