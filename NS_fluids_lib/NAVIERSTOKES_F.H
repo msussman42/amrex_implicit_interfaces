@@ -532,6 +532,7 @@ extern "C" {
      int* Z_dir,
      int* R_dir,
      int* den_Ncomp,
+     int* fast_mode,
      int* isweep); // =0 or 1
 
      void fort_regionsum(

@@ -8271,11 +8271,8 @@ void NavierStokes::init_FSI_GHOST_MAC_MF_ALL(
 
  int fast_mode=1;
 
- FIX ME
- setup_integrated_quantities(fast_mode);
+ setup_integrated_quantities();
 
- FIX ME fast_mode=1 should just mean to get the maximum temperature and the
- volume fractions (for finding probes)
   //output: NS_sumdata
  volWgtSumALL(local_caller_string,fast_mode);
 
@@ -8597,6 +8594,8 @@ void NavierStokes::init_FSI_GHOST_MAC_MF(int dealloc_history) {
      law_of_the_wall.dataPtr(),
      &local_sumdata_size,
      NS_sumdata.dataPtr(),
+     &ncomp_sum_int_user1, //needed to resolve the macro
+     &ncomp_sum_int_user2, //needed to resolve the macro
      wall_model_velocity.dataPtr(),
      im_solid_map.dataPtr(),
      &level,
@@ -23303,21 +23302,13 @@ void NavierStokes::volWgtSum(int isweep,int fast_mode) {
  if (num_state_base!=2)
   amrex::Error("num_state_base invalid");
 
- if (localMF[CELLTENSOR_MF]->nComp()!=AMREX_SPACEDIM_SQR)
-  amrex::Error("localMF[CELLTENSOR_MF]->nComp() invalid");
-
  MultiFab* den_recon=getStateDen(1,upper_slab_time);  
  int den_ncomp=den_recon->nComp();
-
- MultiFab* error_heat_map_mf=new MultiFab(grids,dmap,num_materials,0,
-	MFInfo().SetTag("error_heat_map_mf"),FArrayBoxFactory());
- error_heat_map_mf -> setVal(0.0);
 
  int combine_flag=FILL_EMPTY_CELL;
  int hflag=0;
  int update_flux=0;
  int interface_cond_avail=0; // T_I,Y_I not available.
-
  combine_state_variable(
   SOLVETYPE_VISC,
   combine_flag,
@@ -23325,56 +23316,12 @@ void NavierStokes::volWgtSum(int isweep,int fast_mode) {
   update_flux,
   interface_cond_avail);
 
- if (fast_mode==0) {
-
-  update_flux=1;
-
-  combine_state_variable(
-   SOLVETYPE_PRES,
-   combine_flag,
-   hflag,
-   update_flux,
-   interface_cond_avail);
-
- } else if (fast_mode==1) {
-
-  // do nothing
-	
- } else
-  amrex::Error("fast_mode invalid");
-
  resize_maskfiner(2,MASKCOEF_MF);
  debug_ngrow(MASKCOEF_MF,2,local_caller_string);
  debug_ngrow(MASKSEM_MF,1,local_caller_string);
 
  VOF_Recon_resize(2); //output:SLOPE_RECON_MF
  debug_ngrow(SLOPE_RECON_MF,2,local_caller_string);
- debug_ngrow(CELLTENSOR_MF,1,local_caller_string);
-
- debug_ngrow(DRAG_MF,ngrow_make_distance,local_caller_string);
- debug_ixType(DRAG_MF,-1,local_caller_string);
- if (localMF[DRAG_MF]->nComp()!=N_DRAG)
-  amrex::Error("drag ncomp invalid");
-
-  // velocity and pressure
- MultiFab* vel=getState(1,STATECOMP_VEL,
-   STATE_NCOMP_VEL+STATE_NCOMP_PRES,upper_slab_time);
-
- if (NUM_CELL_ELASTIC==num_materials_viscoelastic*ENUM_NUM_TENSOR_TYPE) {
-  //do nothing
- } else
-  amrex::Error("NUM_CELL_ELASTIC invalid");
-
- MultiFab* viscoelastic_tensor=nullptr;
-
- if ((num_materials_viscoelastic>=1)&&
-     (num_materials_viscoelastic<=num_materials)) {
-  viscoelastic_tensor=getStateTensor(1,0,NUM_CELL_ELASTIC_REFINE,
-      upper_slab_time);
- } else if (num_materials_viscoelastic==0) {
-  viscoelastic_tensor=vel;
- } else
-  amrex::Error("num_materials_viscoelastic invalid"); 
 
  const Real* dx = geom.CellSize();
 
@@ -23388,9 +23335,68 @@ void NavierStokes::volWgtSum(int isweep,int fast_mode) {
  const int* fdomlo = fdomain.loVect();
  const int* fdomhi = fdomain.hiVect();
 
- if (fast_mode==1) {
-  // do nothing
- } else if (fast_mode==0) {
+ Vector< Vector<Real> > local_result;
+ Vector< Vector<Real> > local_coflow_Z;
+ Vector< Vector<Real> > local_coflow_R_of_Z;
+
+ local_result.resize(thread_class::nthreads);
+ local_coflow_Z.resize(thread_class::nthreads);
+ local_coflow_R_of_Z.resize(thread_class::nthreads);
+
+ MultiFab* lsmf=getStateDist(2,upper_slab_time,local_caller_string);
+
+ MultiFab* vel_sub=nullptr;
+ MultiFab* vel=nullptr;
+ MultiFab* viscoelastic_tensor_sub=nullptr;
+ MultiFab* viscoelastic_tensor=nullptr;
+ int CELLTENSOR_MF_sub;
+ int DRAG_MF_sub;
+
+ MultiFab* error_heat_map_mf=nullptr;
+
+ if (fast_mode==0) {
+
+  if (localMF[CELLTENSOR_MF]->nComp()!=AMREX_SPACEDIM_SQR)
+   amrex::Error("localMF[CELLTENSOR_MF]->nComp() invalid");
+
+  error_heat_map_mf=new MultiFab(grids,dmap,num_materials,0,
+	MFInfo().SetTag("error_heat_map_mf"),FArrayBoxFactory());
+  error_heat_map_mf -> setVal(0.0);
+
+  update_flux=1;
+
+  combine_state_variable(
+   SOLVETYPE_PRES,
+   combine_flag,
+   hflag,
+   update_flux,
+   interface_cond_avail);
+
+  debug_ngrow(CELLTENSOR_MF,1,local_caller_string);
+
+  debug_ngrow(DRAG_MF,ngrow_make_distance,local_caller_string);
+  debug_ixType(DRAG_MF,-1,local_caller_string);
+  if (localMF[DRAG_MF]->nComp()!=N_DRAG)
+   amrex::Error("drag ncomp invalid");
+
+  // velocity and pressure
+  vel=getState(1,STATECOMP_VEL,
+   STATE_NCOMP_VEL+STATE_NCOMP_PRES,upper_slab_time);
+
+  if (NUM_CELL_ELASTIC==num_materials_viscoelastic*ENUM_NUM_TENSOR_TYPE) {
+   //do nothing
+  } else
+   amrex::Error("NUM_CELL_ELASTIC invalid");
+
+  if ((num_materials_viscoelastic>=1)&&
+      (num_materials_viscoelastic<=num_materials)) {
+   viscoelastic_tensor=getStateTensor(1,0,NUM_CELL_ELASTIC_REFINE,
+      upper_slab_time);
+  } else if (num_materials_viscoelastic==0) {
+   viscoelastic_tensor=vel;
+  } else
+   amrex::Error("num_materials_viscoelastic invalid"); 
+
   fort_coflow(
    &upper_slab_time, 
    fdomlo,
@@ -23400,26 +23406,31 @@ void NavierStokes::volWgtSum(int isweep,int fast_mode) {
    &num_cells,
    NS_coflow_Z.dataPtr(),
    NS_coflow_R_of_Z.dataPtr());
+
+  if (num_cells+1==NS_coflow_Z.size()) {
+   // do nothing
+  } else
+   amrex::Error("NS_coflow_Z.size() invalid");
+
+  if (num_cells+1==NS_coflow_R_of_Z.size()) {
+   // do nothing
+  } else
+   amrex::Error("NS_coflow_R_of_Z.size() invalid");
+
+  vel_sub=vel;
+  viscoelastic_tensor_sub=viscoelastic_tensor;
+  CELLTENSOR_MF_sub=CELLTENSOR_MF;
+  DRAG_MF_sub=DRAG_MF;
+
+ } else if (fast_mode==1) {
+
+  vel_sub=lsmf;
+  viscoelastic_tensor_sub=lsmf;
+  CELLTENSOR_MF_sub=SLOPE_RECON_MF;
+  DRAG_MF_sub=SLOPE_RECON_MF;
+
  } else
   amrex::Error("fast_mode invalid");
-
- if (num_cells+1==NS_coflow_Z.size()) {
-  // do nothing
- } else
-  amrex::Error("NS_coflow_Z.size() invalid");
-
- if (num_cells+1==NS_coflow_R_of_Z.size()) {
-  // do nothing
- } else
-  amrex::Error("NS_coflow_R_of_Z.size() invalid");
-
- Vector< Vector<Real> > local_result;
- Vector< Vector<Real> > local_coflow_Z;
- Vector< Vector<Real> > local_coflow_R_of_Z;
-
- local_result.resize(thread_class::nthreads);
- local_coflow_Z.resize(thread_class::nthreads);
- local_coflow_R_of_Z.resize(thread_class::nthreads);
 
  for (int tid=0;tid<thread_class::nthreads;tid++) {
   local_result[tid].resize(resultsize);
@@ -23443,8 +23454,6 @@ void NavierStokes::volWgtSum(int isweep,int fast_mode) {
    local_coflow_R_of_Z[tid][iz]=0.0;
   }
  }  // tid
-
- MultiFab* lsmf=getStateDist(2,upper_slab_time,local_caller_string);
 
  if (thread_class::nthreads<1)
   amrex::Error("thread_class::nthreads invalid");
@@ -23470,30 +23479,30 @@ void NavierStokes::volWgtSum(int isweep,int fast_mode) {
    FArrayBox& maskSEMfab=(*localMF[MASKSEM_MF])[mfi];
    FArrayBox& reconfab=(*localMF[SLOPE_RECON_MF])[mfi];
    FArrayBox& denfab=(*den_recon)[mfi];
-   FArrayBox& velfab=(*vel)[mfi];
-   FArrayBox& viscofab=(*viscoelastic_tensor)[mfi];
+   FArrayBox& lsfab=(*lsmf)[mfi];
 
-   FArrayBox& cellten=(*localMF[CELLTENSOR_MF])[mfi];
-   if (cellten.nComp()!=AMREX_SPACEDIM_SQR)
-    amrex::Error("cellten invalid ncomp");
-
-   FArrayBox& dragfab=(*localMF[DRAG_MF])[mfi];
    Real problo[AMREX_SPACEDIM];
    Real probhi[AMREX_SPACEDIM];
    for (int dir=0;dir<AMREX_SPACEDIM;dir++) {
     problo[dir]=geom.ProbLo(dir);
     probhi[dir]=geom.ProbHi(dir);
    }
-   FArrayBox& lsfab=(*lsmf)[mfi];
    int bfact=parent->Space_blockingFactor(level);
-
    int local_adapt_quad_depth=adapt_quad_depth;
-   if (fast_mode==1) {
-    local_adapt_quad_depth=1;
-   } else if (fast_mode==0) {
-    // do nothing
+
+   FArrayBox& velfab=(*vel_sub)[mfi];
+   FArrayBox& viscofab=(*viscoelastic_tensor_sub)[mfi];
+   FArrayBox& cellten=(*localMF[CELLTENSOR_MF_sub])[mfi];
+
+   if (fast_mode==0) {
+    if (cellten.nComp()!=AMREX_SPACEDIM_SQR)
+     amrex::Error("cellten invalid ncomp");
+   } else if (fast_mode==1) {
+    //do nothing
    } else
     amrex::Error("fast_mode invalid");
+
+   FArrayBox& dragfab=(*localMF[DRAG_MF_sub])[mfi];
 
    int tid_current=ns_thread();
    if ((tid_current<0)||(tid_current>=thread_class::nthreads))
@@ -23542,6 +23551,7 @@ void NavierStokes::volWgtSum(int isweep,int fast_mode) {
     &Z_dir,
     &R_dir,
     &den_ncomp,
+    &fast_mode,
     &isweep);
 
  } // mfi
@@ -23552,39 +23562,65 @@ void NavierStokes::volWgtSum(int isweep,int fast_mode) {
 
   for (int idest=1;idest<IQ_TOTAL_SUM_COMP;idest++) {
 
-   if (((NS_sumdata_sweep[idest]==0)&&(isweep==0))|| //def (update 1st sweep)
-       ((NS_sumdata_sweep[idest]==1)&&(isweep==1))) {//(update 2nd sweep) 
+   int ok_to_process=1;
 
-    if (NS_sumdata_type[idest]==1) { // reduce real sum (default)
-     local_result[0][idest]+=local_result[tid][idest];
-    } else if (NS_sumdata_type[idest]==2) { // reduce real min 
-     if (local_result[tid][idest]<local_result[0][idest])
-      local_result[0][idest]=local_result[tid][idest];
-    } else if (NS_sumdata_type[idest]==3) { // reduce real max
-     if (local_result[tid][idest]>local_result[0][idest])
-      local_result[0][idest]=local_result[tid][idest];
-    } else
-     amrex::Error("sumdata_type invalid");
-
-   } else if (NS_sumdata_sweep[idest]==0) {
-    // do nothing
-   } else if (NS_sumdata_sweep[idest]==1) {
-    // do nothing
+   if (fast_mode==0) {
+    //do nothing
+   } else if (fast_mode==1) {
+    if ((idest<IQ_MAXSTATE_SUM_COMP)||
+        (idest>=2*num_materials+IQ_MAXSTATE_SUM_COMP)) {
+     ok_to_process=0;
+    }
    } else
-    amrex::Error("NS_sumdata_sweep invalid");
+    amrex::Error("fast_mode invalid");
 
-  } // idest
+   if (ok_to_process==1) {
+
+    if (((NS_sumdata_sweep[idest]==0)&&(isweep==0))|| //def (update 1st sweep)
+        ((NS_sumdata_sweep[idest]==1)&&(isweep==1))) {//(update 2nd sweep) 
+
+     if (NS_sumdata_type[idest]==1) { // reduce real sum (default)
+      local_result[0][idest]+=local_result[tid][idest];
+     } else if (NS_sumdata_type[idest]==2) { // reduce real min 
+      if (local_result[tid][idest]<local_result[0][idest])
+       local_result[0][idest]=local_result[tid][idest];
+     } else if (NS_sumdata_type[idest]==3) { // reduce real max
+      if (local_result[tid][idest]>local_result[0][idest])
+       local_result[0][idest]=local_result[tid][idest];
+     } else
+      amrex::Error("sumdata_type invalid");
+
+    } else if (NS_sumdata_sweep[idest]==0) {
+     // do nothing
+    } else if (NS_sumdata_sweep[idest]==1) {
+     // do nothing
+    } else
+     amrex::Error("NS_sumdata_sweep invalid");
+
+   } else if (ok_to_process==0) {
+    //do nothing
+   } else
+    amrex::Error("ok_to_process invalid");
+
+  } // for (int idest=1;idest<IQ_TOTAL_SUM_COMP;idest++) 
  
-  if (isweep==0) { 
-   for (int iz=0;iz<=num_cells;iz++) {
+  if (fast_mode==0) {
 
-    if (local_coflow_Z[tid][iz]>local_coflow_Z[0][iz])
-     local_coflow_Z[0][iz]=local_coflow_Z[tid][iz];
+   if (isweep==0) { 
+    for (int iz=0;iz<=num_cells;iz++) {
 
-    if (local_coflow_R_of_Z[tid][iz]>local_coflow_R_of_Z[0][iz])
-     local_coflow_R_of_Z[0][iz]=local_coflow_R_of_Z[tid][iz];
-   } // iz
-  }  // isweep==0
+     if (local_coflow_Z[tid][iz]>local_coflow_Z[0][iz])
+      local_coflow_Z[0][iz]=local_coflow_Z[tid][iz];
+
+     if (local_coflow_R_of_Z[tid][iz]>local_coflow_R_of_Z[0][iz])
+      local_coflow_R_of_Z[0][iz]=local_coflow_R_of_Z[tid][iz];
+    } // iz
+   }  // isweep==0
+  } else if (fast_mode==1) {
+   //do nothing
+  } else
+   amrex::Error("fast_mode invalid");
+
  } // tid
 
  ParallelDescriptor::Barrier();
@@ -23593,89 +23629,124 @@ void NavierStokes::volWgtSum(int isweep,int fast_mode) {
 
  for (int idest=1;idest<IQ_TOTAL_SUM_COMP;idest++) {
 
-  if (((NS_sumdata_sweep[idest]==0)&&(isweep==0))||
-      ((NS_sumdata_sweep[idest]==1)&&(isweep==1))) { 
+  int ok_to_process=1;
 
-   if (NS_sumdata_type[idest]==1) { // reduce real sum
-    ParallelDescriptor::ReduceRealSum(local_result[0][idest]);
-    NS_sumdata[idest]=NS_sumdata[idest]+local_result[0][idest];
-   } else if (NS_sumdata_type[idest]==2) { // reduce real min
-    ParallelDescriptor::ReduceRealMin(local_result[0][idest]);
-    if (local_result[0][idest]<NS_sumdata[idest])
-     NS_sumdata[idest]=local_result[0][idest];
-   } else if (NS_sumdata_type[idest]==3) { // reduce real max
-    ParallelDescriptor::ReduceRealMax(local_result[0][idest]);
-    if (local_result[0][idest]>NS_sumdata[idest])
-     NS_sumdata[idest]=local_result[0][idest];
-   } else
-    amrex::Error("NS_sumdata_type invalid");
-
-  } else if (NS_sumdata_sweep[idest]==0) {
-   // do nothing
-  } else if (NS_sumdata_sweep[idest]==1) {
-   // do nothing
+  if (fast_mode==0) {
+   //do nothing
+  } else if (fast_mode==1) {
+   if ((idest<IQ_MAXSTATE_SUM_COMP)||
+       (idest>=2*num_materials+IQ_MAXSTATE_SUM_COMP)) {
+    ok_to_process=0;
+   }
   } else
-   amrex::Error("NS_sumdata_sweep invalid");
+   amrex::Error("fast_mode invalid");
 
- } // idest
+  if (ok_to_process==1) {
+
+   if (((NS_sumdata_sweep[idest]==0)&&(isweep==0))||
+       ((NS_sumdata_sweep[idest]==1)&&(isweep==1))) { 
+
+    if (NS_sumdata_type[idest]==1) { // reduce real sum
+     ParallelDescriptor::ReduceRealSum(local_result[0][idest]);
+     NS_sumdata[idest]=NS_sumdata[idest]+local_result[0][idest];
+    } else if (NS_sumdata_type[idest]==2) { // reduce real min
+     ParallelDescriptor::ReduceRealMin(local_result[0][idest]);
+     if (local_result[0][idest]<NS_sumdata[idest])
+      NS_sumdata[idest]=local_result[0][idest];
+    } else if (NS_sumdata_type[idest]==3) { // reduce real max
+     ParallelDescriptor::ReduceRealMax(local_result[0][idest]);
+     if (local_result[0][idest]>NS_sumdata[idest])
+      NS_sumdata[idest]=local_result[0][idest];
+    } else
+     amrex::Error("NS_sumdata_type invalid");
+
+   } else if (NS_sumdata_sweep[idest]==0) {
+    // do nothing
+   } else if (NS_sumdata_sweep[idest]==1) {
+    // do nothing
+   } else
+    amrex::Error("NS_sumdata_sweep invalid");
+
+  } else if (ok_to_process==0) {
+   //do nothing
+  } else
+   amrex::Error("ok_to_process invalid");
+
+ } // for (int idest=1;idest<IQ_TOTAL_SUM_COMP;idest++) 
  
- if (isweep==0) { 
-  for (int iz=0;iz<=num_cells;iz++) {
-   ParallelDescriptor::ReduceRealMax(local_coflow_Z[0][iz]);
-   ParallelDescriptor::ReduceRealMax(local_coflow_R_of_Z[0][iz]);
+ if (fast_mode==0) {
 
-   if (local_coflow_Z[0][iz]>NS_coflow_Z[iz])
-    NS_coflow_Z[iz]=local_coflow_Z[0][iz];
+  if (isweep==0) { 
+   for (int iz=0;iz<=num_cells;iz++) {
+    ParallelDescriptor::ReduceRealMax(local_coflow_Z[0][iz]);
+    ParallelDescriptor::ReduceRealMax(local_coflow_R_of_Z[0][iz]);
 
-   if (local_coflow_R_of_Z[0][iz]>NS_coflow_R_of_Z[iz])
-    NS_coflow_R_of_Z[iz]=local_coflow_R_of_Z[0][iz];
-  }
- }  // isweep==0
+    if (local_coflow_Z[0][iz]>NS_coflow_Z[iz])
+     NS_coflow_Z[iz]=local_coflow_Z[0][iz];
 
- if ((fab_verbose==2)||(fab_verbose==3)) {
-  std::cout << "c++ level,finest_level " << level << ' ' <<
+    if (local_coflow_R_of_Z[0][iz]>NS_coflow_R_of_Z[iz])
+     NS_coflow_R_of_Z[iz]=local_coflow_R_of_Z[0][iz];
+   }
+  }  // isweep==0
+
+  if ((fab_verbose==2)||(fab_verbose==3)) {
+
+   std::cout << "c++ level,finest_level " << level << ' ' <<
     finest_level << '\n';
 
-  if (thread_class::nthreads<1)
-   amrex::Error("thread_class::nthreads invalid");
-  thread_class::init_d_numPts(error_heat_map_mf->boxArray().d_numPts());
+   if (thread_class::nthreads<1)
+    amrex::Error("thread_class::nthreads invalid");
+   thread_class::init_d_numPts(error_heat_map_mf->boxArray().d_numPts());
 
-  for (MFIter mfi(*error_heat_map_mf,false); mfi.isValid(); ++mfi) {
-   BL_ASSERT(grids[mfi.index()] == mfi.validbox());
-   const Box& tilegrid = mfi.tilebox();
+   for (MFIter mfi(*error_heat_map_mf,false); mfi.isValid(); ++mfi) {
+    BL_ASSERT(grids[mfi.index()] == mfi.validbox());
+    const Box& tilegrid = mfi.tilebox();
 
-   int tid_current=ns_thread();
-   if ((tid_current<0)||(tid_current>=thread_class::nthreads))
-    amrex::Error("tid_current invalid");
-   thread_class::tile_d_numPts[tid_current]+=tilegrid.d_numPts();
+    int tid_current=ns_thread();
+    if ((tid_current<0)||(tid_current>=thread_class::nthreads))
+     amrex::Error("tid_current invalid");
+    thread_class::tile_d_numPts[tid_current]+=tilegrid.d_numPts();
 
-   const int gridno = mfi.index();
-   const Box& fabgrid = grids[gridno];
-   const int* fablo=fabgrid.loVect();
-   const int* fabhi=fabgrid.hiVect();
-   const Real* xlo = grid_loc[gridno].lo();
-   std::cout << "gridno= " << gridno << '\n';
-   std::cout << "output of error heatmap " << '\n';
-   int interior_only=0;
-   FArrayBox& errfab=(*error_heat_map_mf)[mfi];
-   tecplot_debug(errfab,xlo,fablo,fabhi,dx,-1,0,0,
+    const int gridno = mfi.index();
+    const Box& fabgrid = grids[gridno];
+    const int* fablo=fabgrid.loVect();
+    const int* fabhi=fabgrid.hiVect();
+    const Real* xlo = grid_loc[gridno].lo();
+    std::cout << "gridno= " << gridno << '\n';
+    std::cout << "output of error heatmap " << '\n';
+    int interior_only=0;
+    FArrayBox& errfab=(*error_heat_map_mf)[mfi];
+    tecplot_debug(errfab,xlo,fablo,fabhi,dx,-1,0,0,
      num_materials,interior_only);
-  }// mfi
-  ns_reconcile_d_num(LOOP_TECPLOT_DEBUG,"volWgtSum");
- } // fab_verbose=2 or 3
+   }// mfi
+   ns_reconcile_d_num(LOOP_TECPLOT_DEBUG,"volWgtSum");
+  } // fab_verbose=2 or 3
 
- delete error_heat_map_mf;
+ } else if (fast_mode==1) {
+  //do nothing
+ } else
+  amrex::Error("fast_mode invalid");
+
  delete lsmf;
  delete den_recon;
- delete vel;
 
- if ((num_materials_viscoelastic>=1)&&
-     (num_materials_viscoelastic<=num_materials)) {
-  delete viscoelastic_tensor;
- } else if (num_materials_viscoelastic==0) {
-  // do nothing
+ if (fast_mode==0) {
+
+  delete error_heat_map_mf;
+  delete vel;
+
+  if ((num_materials_viscoelastic>=1)&&
+      (num_materials_viscoelastic<=num_materials)) {
+   delete viscoelastic_tensor;
+  } else if (num_materials_viscoelastic==0) {
+   // do nothing
+  } else
+   amrex::Error("num_materials_viscoelastic invalid"); 
+
+ } else if (fast_mode==1) {
+  //do nothing
  } else
-  amrex::Error("num_materials_viscoelastic invalid"); 
+  amrex::Error("fast_mode invalid");
 
 }  // end subroutine volWgtSum
 
@@ -26738,8 +26809,7 @@ NavierStokes::volWgtSumALL(
  }
 
  if (fast_mode==1) {
-	 FIX ME is this needed for just the max wall temperature?
-  init_FSI_GHOST_MAC_MF_ALL_predict();
+  // do nothing
  } else if (fast_mode==0) {
   // do nothing
  } else
@@ -26776,46 +26846,6 @@ NavierStokes::volWgtSumALL(
 
  allocate_levelset_ALL(2,LEVELPC_MF);
 
- if (fast_mode==0) {
-  //make_physics_varsALL calls "init_gradu_tensor_and_material_visc_ALL"
-  make_physics_varsALL(SOLVETYPE_INITPROJ,local_caller_string);
- } else if (fast_mode==1) {
-  //localMF[CELL_VISC_MATERIAL_MF] is deleted in ::Geometry_cleanup()
-  //localMF[CELL_VISC_MATERIAL_LF_MF] is deleted in ::Geometry_cleanup()
-  //responsibility of caller to issue commands,
-  // delete_array(CELLTENSOR_MF);
-  // delete_array(FACETENSOR_MF);
-  //
- FIX ME is this needed for fast_mode==1
-  init_gradu_tensor_and_material_visc_ALL(local_caller_string);
- } else
-  amrex::Error("fast_mode invalid");
-
-  // see <DRAG_COMP.H>
- for (int ilev=level;ilev<=finest_level;ilev++) {
-  NavierStokes& ns_level=getLevel(ilev);
-  ns_level.delete_localMF_if_exist(DRAG_MF,1);
- }
-
-  // initializes DRAG_MF to 0.0.
-  // ngrow_make_distance=ngrow_distance-1
-  // ngrow_distance>=4
- allocate_array(ngrow_make_distance,N_DRAG,-1,DRAG_MF);
-
- debug_ngrow(CELL_VISC_MATERIAL_MF,1,local_caller_string);
- if (localMF[CELL_VISC_MATERIAL_MF]->nComp()==3*num_materials) {
-  // do nothing
- } else {
-  amrex::Error("volWgtSumALL: CELL_VISC_MATERIAL_MF invalid ncomp");
- }
- debug_ngrow(CELL_VISC_MATERIAL_LF_MF,1,local_caller_string);
-
- if (localMF[CELL_VISC_MATERIAL_LF_MF]->nComp()==num_materials) {
-  // do nothing
- } else {
-  amrex::Error("volWgtSumALL: CELL_VISC_MATERIAL_LF_MF invalid ncomp");
- }
-
  if (ENUM_NUM_TENSOR_TYPE_BASE==2*AMREX_SPACEDIM) {
   // do nothing
  } else
@@ -26826,66 +26856,6 @@ NavierStokes::volWgtSumALL(
  } else
   amrex::Error("expecting ENUM_NUM_TENSOR_TYPE==ENUM_NUM_TENSOR_TYPE_BASE+ENUM_NUM_TENSOR_EXTRA");
 
- if ((num_materials_viscoelastic>=1)&&
-     (num_materials_viscoelastic<=num_materials)) {
-
-  //ngrow,ncomp,grid_type,mf id
-  //VISCOTEN_ALL_MAT_MF initialized to 0.0
-  allocate_array(1,
-    num_materials_viscoelastic*ENUM_NUM_TENSOR_TYPE_REFINE,
-    -1,VISCOTEN_ALL_MAT_MF);
-
-  for (int im=0;im<num_materials;im++) {
-
-   if (ns_is_rigid(im)==0) {
-
-    if (store_elastic_data[im]==1) {
-     if (elastic_viscosity[im]>0.0) {
-
-      int partid=0;
-      while ((im_viscoelastic_map[partid]!=im)&&
-             (partid<im_viscoelastic_map.size())) {
-       partid++;
-      }
-
-      if ((partid>=0)&&(partid<im_viscoelastic_map.size())) {
-       // we are currently in "volWgtSumALL"
-       make_viscoelastic_tensorALL(im); // (mu_p/lambda)(f(A)A-I) if FENE-P
-       Copy_array(VISCOTEN_ALL_MAT_MF,VISCOTEN_MF,
-         0,partid*ENUM_NUM_TENSOR_TYPE_REFINE,
-         ENUM_NUM_TENSOR_TYPE_REFINE,1);
-       delete_array(VISCOTEN_MF);
-      } else
-       amrex::Error("partid could not be found: volWgtSumALL");
-     } else
-      amrex::Error("elastic_viscosity invalid");
-    } else if (store_elastic_data[im]==0) {
-
-     if (viscoelastic_model[im]!=0)
-      amrex::Error("viscoelastic_model[im]!=0");
-
-    } else
-     amrex::Error("elastic_time/elastic_viscosity invalid");
-
-   } else if (ns_is_rigid(im)==1) {
-    // do nothing
-   } else
-    amrex::Error("ns_is_rigid invalid");
-
-  } // im=0..num_materials-1
- } else if (num_materials_viscoelastic==0) {
-  // do nothing
- } else
-  amrex::Error("num_materials_viscoelastic invalid:volWgtSumALL");
-
- if (fast_mode==0) {
-  GetDragALL();
- } else if (fast_mode==1) {
-  // do nothing (need, e.g., maximum temperature in the wall which can be
-  // computed without drag information)
- } else
-  amrex::Error("fast_mode invalid");
-
  int num_cells=0;
  int Z_dir=1;
  int R_dir=0;
@@ -26895,9 +26865,96 @@ NavierStokes::volWgtSumALL(
  NS_coflow_Z.resize(num_cells+1);
  NS_coflow_R_of_Z.resize(num_cells+1);
 
- if (fast_mode==1) {
-  // do nothing
- } else if (fast_mode==0) {
+ int isweep_num=2;
+
+ if (fast_mode==0) {
+  //make_physics_varsALL calls "init_gradu_tensor_and_material_visc_ALL"
+  //localMF[CELL_VISC_MATERIAL_MF] is deleted in ::Geometry_cleanup()
+  //localMF[CELL_VISC_MATERIAL_LF_MF] is deleted in ::Geometry_cleanup()
+  //responsibility of caller to issue commands,
+  // delete_array(CELLTENSOR_MF);
+  // delete_array(FACETENSOR_MF);
+  make_physics_varsALL(SOLVETYPE_INITPROJ,local_caller_string);
+
+  // see <DRAG_COMP.H>
+  for (int ilev=level;ilev<=finest_level;ilev++) {
+   NavierStokes& ns_level=getLevel(ilev);
+   ns_level.delete_localMF_if_exist(DRAG_MF,1);
+  }
+  // initializes DRAG_MF to 0.0.
+  // ngrow_make_distance=ngrow_distance-1
+  // ngrow_distance>=4
+  allocate_array(ngrow_make_distance,N_DRAG,-1,DRAG_MF);
+
+  debug_ngrow(CELL_VISC_MATERIAL_MF,1,local_caller_string);
+  if (localMF[CELL_VISC_MATERIAL_MF]->nComp()==3*num_materials) {
+   // do nothing
+  } else {
+   amrex::Error("volWgtSumALL: CELL_VISC_MATERIAL_MF invalid ncomp");
+  }
+  debug_ngrow(CELL_VISC_MATERIAL_LF_MF,1,local_caller_string);
+
+  if (localMF[CELL_VISC_MATERIAL_LF_MF]->nComp()==num_materials) {
+   // do nothing
+  } else {
+   amrex::Error("volWgtSumALL: CELL_VISC_MATERIAL_LF_MF invalid ncomp");
+  }
+
+  if ((num_materials_viscoelastic>=1)&&
+      (num_materials_viscoelastic<=num_materials)) {
+
+   //ngrow,ncomp,grid_type,mf id
+   //VISCOTEN_ALL_MAT_MF initialized to 0.0
+   allocate_array(1,
+    num_materials_viscoelastic*ENUM_NUM_TENSOR_TYPE_REFINE,
+    -1,VISCOTEN_ALL_MAT_MF);
+
+   for (int im=0;im<num_materials;im++) {
+
+    if (ns_is_rigid(im)==0) {
+
+     if (store_elastic_data[im]==1) {
+      if (elastic_viscosity[im]>0.0) {
+
+       int partid=0;
+       while ((im_viscoelastic_map[partid]!=im)&&
+              (partid<im_viscoelastic_map.size())) {
+        partid++;
+       }
+
+       if ((partid>=0)&&(partid<im_viscoelastic_map.size())) {
+        // we are currently in "volWgtSumALL"
+        make_viscoelastic_tensorALL(im); // (mu_p/lambda)(f(A)A-I) if FENE-P
+        Copy_array(VISCOTEN_ALL_MAT_MF,VISCOTEN_MF,
+         0,partid*ENUM_NUM_TENSOR_TYPE_REFINE,
+         ENUM_NUM_TENSOR_TYPE_REFINE,1);
+        delete_array(VISCOTEN_MF);
+       } else
+        amrex::Error("partid could not be found: volWgtSumALL");
+      } else
+       amrex::Error("elastic_viscosity invalid");
+     } else if (store_elastic_data[im]==0) {
+
+      if (viscoelastic_model[im]!=0)
+       amrex::Error("viscoelastic_model[im]!=0");
+
+     } else
+      amrex::Error("elastic_time/elastic_viscosity invalid");
+
+    } else if (ns_is_rigid(im)==1) {
+     // do nothing
+    } else
+     amrex::Error("ns_is_rigid invalid");
+
+   } // im=0..num_materials-1
+
+  } else if (num_materials_viscoelastic==0) {
+   // do nothing
+  } else
+   amrex::Error("num_materials_viscoelastic invalid:volWgtSumALL");
+
+  GetDragALL();
+
   fort_coflow(
    &upper_slab_time, 
    fdomlo,
@@ -26910,6 +26967,12 @@ NavierStokes::volWgtSumALL(
 
   NS_coflow_Z.resize(num_cells+1);
   NS_coflow_R_of_Z.resize(num_cells+1);
+
+
+ } else if (fast_mode==1) {
+
+  isweep_num=1;
+
  } else
   amrex::Error("fast_mode invalid");
 
@@ -26918,7 +26981,7 @@ NavierStokes::volWgtSumALL(
   NS_coflow_R_of_Z[jfine]=0.0;
  }
 
- for (int isweep=0;isweep<2;isweep++) {
+ for (int isweep=0;isweep<isweep_num;isweep++) {
 
   for (int ilev = 0; ilev <= finest_level; ilev++) {
 
@@ -26929,104 +26992,121 @@ NavierStokes::volWgtSumALL(
 
   if (isweep==0) {
 
-   for (int im=0;im<num_materials;im++) {
-    Real volmat=NS_sumdata[IQ_FE_SUM_COMP+2*im];
-    Real LSvolmat=NS_sumdata[IQ_LS_F_SUM_COMP+im];
-    if (volmat>0.0) {
-     for (int dir=0;dir<AMREX_SPACEDIM;dir++)
-      NS_sumdata[3*im+IQ_CEN_SUM_COMP+dir]=
+   if (fast_mode==0) {
+
+    for (int im=0;im<num_materials;im++) {
+     Real volmat=NS_sumdata[IQ_FE_SUM_COMP+2*im];
+     Real LSvolmat=NS_sumdata[IQ_LS_F_SUM_COMP+im];
+     if (volmat>0.0) {
+      for (int dir=0;dir<AMREX_SPACEDIM;dir++)
+       NS_sumdata[3*im+IQ_CEN_SUM_COMP+dir]=
 	      NS_sumdata[3*im+IQ_CEN_SUM_COMP+dir]/volmat;
-    }
-    if (LSvolmat>0.0) {
-     for (int dir=0;dir<AMREX_SPACEDIM;dir++)
-      NS_sumdata[3*im+IQ_LS_CEN_SUM_COMP+dir]=
-       NS_sumdata[3*im+IQ_LS_CEN_SUM_COMP+dir]/LSvolmat;
-    }
-   } // im=0..num_materials-1
+     }
+     if (LSvolmat>0.0) {
+      for (int dir=0;dir<AMREX_SPACEDIM;dir++)
+       NS_sumdata[3*im+IQ_LS_CEN_SUM_COMP+dir]=
+        NS_sumdata[3*im+IQ_LS_CEN_SUM_COMP+dir]/LSvolmat;
+     }
+    } // im=0..num_materials-1
+
+   } else if (fast_mode==1) {
+    //do nothing
+   } else
+    amrex::Error("fast_mode invalid");
+
   }  // isweep=0
- } //for (int isweep=0;isweep<2;isweep++) 
 
- int local_comp=0;
- for (int im=0;im<num_materials;im++) {
-  for (int dir=0;dir<3;dir++) {
-   int idest=IQ_BODYDRAG_SUM_COMP+local_comp;
-   int isource=DRAGCOMP_IQ_BODYFORCE+local_comp;
-   NS_sumdata[idest]=NS_DRAG_integrated_quantities[isource];
-   idest=IQ_BODYTORQUE_SUM_COMP+local_comp;
-   isource=DRAGCOMP_IQ_BODYTORQUE+local_comp;
-   NS_sumdata[idest]=NS_DRAG_integrated_quantities[isource];
-   idest=IQ_DRAG_SUM_COMP+local_comp;
-   isource=DRAGCOMP_IQ_FORCE+local_comp;
-   NS_sumdata[idest]=NS_DRAG_integrated_quantities[isource];
-   idest=IQ_PDRAG_SUM_COMP+local_comp;
-   isource=DRAGCOMP_IQ_PFORCE+local_comp;
-   NS_sumdata[idest]=NS_DRAG_integrated_quantities[isource];
-   idest=IQ_VISCOUSDRAG_SUM_COMP+local_comp;
-   isource=DRAGCOMP_IQ_VISCOUSFORCE+local_comp;
-   NS_sumdata[idest]=NS_DRAG_integrated_quantities[isource];
-   idest=IQ_VISCOUS0DRAG_SUM_COMP+local_comp;
-   isource=DRAGCOMP_IQ_VISCOUS0FORCE+local_comp;
-   NS_sumdata[idest]=NS_DRAG_integrated_quantities[isource];
-   idest=IQ_VISCODRAG_SUM_COMP+local_comp;
-   isource=DRAGCOMP_IQ_VISCOFORCE+local_comp;
+ } //for (int isweep=0;isweep<isweep_num;isweep++) 
+
+ if (fast_mode==0) {
+
+  int local_comp=0;
+  for (int im=0;im<num_materials;im++) {
+   for (int dir=0;dir<3;dir++) {
+    int idest=IQ_BODYDRAG_SUM_COMP+local_comp;
+    int isource=DRAGCOMP_IQ_BODYFORCE+local_comp;
+    NS_sumdata[idest]=NS_DRAG_integrated_quantities[isource];
+    idest=IQ_BODYTORQUE_SUM_COMP+local_comp;
+    isource=DRAGCOMP_IQ_BODYTORQUE+local_comp;
+    NS_sumdata[idest]=NS_DRAG_integrated_quantities[isource];
+    idest=IQ_DRAG_SUM_COMP+local_comp;
+    isource=DRAGCOMP_IQ_FORCE+local_comp;
+    NS_sumdata[idest]=NS_DRAG_integrated_quantities[isource];
+    idest=IQ_PDRAG_SUM_COMP+local_comp;
+    isource=DRAGCOMP_IQ_PFORCE+local_comp;
+    NS_sumdata[idest]=NS_DRAG_integrated_quantities[isource];
+    idest=IQ_VISCOUSDRAG_SUM_COMP+local_comp;
+    isource=DRAGCOMP_IQ_VISCOUSFORCE+local_comp;
+    NS_sumdata[idest]=NS_DRAG_integrated_quantities[isource];
+    idest=IQ_VISCOUS0DRAG_SUM_COMP+local_comp;
+    isource=DRAGCOMP_IQ_VISCOUS0FORCE+local_comp;
+    NS_sumdata[idest]=NS_DRAG_integrated_quantities[isource];
+    idest=IQ_VISCODRAG_SUM_COMP+local_comp;
+    isource=DRAGCOMP_IQ_VISCOFORCE+local_comp;
+    NS_sumdata[idest]=NS_DRAG_integrated_quantities[isource];
+
+    idest=IQ_TORQUE_SUM_COMP+local_comp;
+    isource=DRAGCOMP_IQ_TORQUE+local_comp;
+    NS_sumdata[idest]=NS_DRAG_integrated_quantities[isource];
+    idest=IQ_PTORQUE_SUM_COMP+local_comp;
+    isource=DRAGCOMP_IQ_PTORQUE+local_comp;
+    NS_sumdata[idest]=NS_DRAG_integrated_quantities[isource];
+    idest=IQ_VISCOUSTORQUE_SUM_COMP+local_comp;
+    isource=DRAGCOMP_IQ_VISCOUSTORQUE+local_comp;
+    NS_sumdata[idest]=NS_DRAG_integrated_quantities[isource];
+    idest=IQ_VISCOUS0TORQUE_SUM_COMP+local_comp;
+    isource=DRAGCOMP_IQ_VISCOUS0TORQUE+local_comp;
+    NS_sumdata[idest]=NS_DRAG_integrated_quantities[isource];
+    idest=IQ_VISCOTORQUE_SUM_COMP+local_comp;
+    isource=DRAGCOMP_IQ_VISCOTORQUE+local_comp;
+    NS_sumdata[idest]=NS_DRAG_integrated_quantities[isource];
+
+    local_comp++;
+   } // dir=0 ... 2
+  } // im=0 .. num_materials-1
+
+  for (int im=0;im<num_materials;im++) {
+
+   int idest=IQ_STEP_PERIM_SUM_COMP+im;
+   int isource=DRAGCOMP_IQ_PERIM+im;
    NS_sumdata[idest]=NS_DRAG_integrated_quantities[isource];
 
-   idest=IQ_TORQUE_SUM_COMP+local_comp;
-   isource=DRAGCOMP_IQ_TORQUE+local_comp;
-   NS_sumdata[idest]=NS_DRAG_integrated_quantities[isource];
-   idest=IQ_PTORQUE_SUM_COMP+local_comp;
-   isource=DRAGCOMP_IQ_PTORQUE+local_comp;
-   NS_sumdata[idest]=NS_DRAG_integrated_quantities[isource];
-   idest=IQ_VISCOUSTORQUE_SUM_COMP+local_comp;
-   isource=DRAGCOMP_IQ_VISCOUSTORQUE+local_comp;
-   NS_sumdata[idest]=NS_DRAG_integrated_quantities[isource];
-   idest=IQ_VISCOUS0TORQUE_SUM_COMP+local_comp;
-   isource=DRAGCOMP_IQ_VISCOUS0TORQUE+local_comp;
-   NS_sumdata[idest]=NS_DRAG_integrated_quantities[isource];
-   idest=IQ_VISCOTORQUE_SUM_COMP+local_comp;
-   isource=DRAGCOMP_IQ_VISCOTORQUE+local_comp;
-   NS_sumdata[idest]=NS_DRAG_integrated_quantities[isource];
+  } // im=0 .. num_materials-1
 
-   local_comp++;
-  } // dir=0 ... 2
- } // im=0 .. num_materials-1
+  if (num_cells>0) {
+   if (ParallelDescriptor::IOProcessor()) {
+    fort_coflow(
+     &upper_slab_time, 
+     fdomlo,
+     fdomhi,
+     &Z_dir,
+     &R_dir,
+     &num_cells,
+     NS_coflow_Z.dataPtr(),
+     NS_coflow_R_of_Z.dataPtr());
+   }
+  } else if (num_cells==0) {
+   // do nothing
+  } else
+   amrex::Error("num_cells invalid");
 
- for (int im=0;im<num_materials;im++) {
+  if ((num_materials_viscoelastic>=1)&&
+      (num_materials_viscoelastic<=num_materials)) {
+   delete_array(VISCOTEN_ALL_MAT_MF);
+  } else if (num_materials_viscoelastic==0) {
+   // do nothing
+  } else
+   amrex::Error("num_materials_viscoelastic invalid:volWgtSumALL");
 
-  int idest=IQ_STEP_PERIM_SUM_COMP+im;
-  int isource=DRAGCOMP_IQ_PERIM+im;
-  NS_sumdata[idest]=NS_DRAG_integrated_quantities[isource];
+  delete_array(CELLTENSOR_MF);
+  delete_array(FACETENSOR_MF);
 
- } // im=0 .. num_materials-1
+ } else if (fast_mode==1) {
 
- if (num_cells>0) {
-  if (ParallelDescriptor::IOProcessor()) {
-   fort_coflow(
-    &upper_slab_time, 
-    fdomlo,
-    fdomhi,
-    &Z_dir,
-    &R_dir,
-    &num_cells,
-    NS_coflow_Z.dataPtr(),
-    NS_coflow_R_of_Z.dataPtr());
-  }
- } else if (num_cells==0) {
-  // do nothing
+  //do nothing
+
  } else
-  amrex::Error("num_cells invalid");
-
- if ((num_materials_viscoelastic>=1)&&
-     (num_materials_viscoelastic<=num_materials)) {
-  delete_array(VISCOTEN_ALL_MAT_MF);
- } else if (num_materials_viscoelastic==0) {
-  // do nothing
- } else
-  amrex::Error("num_materials_viscoelastic invalid:volWgtSumALL");
-
- FIX ME is this needed to be created in the first place if fast_mode==1?
- delete_array(CELLTENSOR_MF);
- delete_array(FACETENSOR_MF);
+  amrex::Error("fast_mode invalid");
 
 }  // end subroutine volWgtSumALL
 
@@ -29928,8 +30008,6 @@ NavierStokes::save_elastic_LS() {
  bool use_tiling=ns_tiling;
 
  int finest_level=parent->finestLevel();
-
- const Real* dx = geom.CellSize();
 
  delete_localMF_if_exist(ELASTIC_FLUID_LEVELSET_MF,1); 
  getStateDist_localMF(ELASTIC_FLUID_LEVELSET_MF,ngrow_distance,cur_time_slab,

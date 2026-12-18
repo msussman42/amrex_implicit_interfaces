@@ -7345,6 +7345,7 @@ END SUBROUTINE SIMP
         Z_dir, &
         R_dir, &
         den_ncomp, &
+        fast_mode, &
         isweep) &  ! isweep=0 or 1
       bind(c,name='fort_summass')
 
@@ -7369,6 +7370,7 @@ END SUBROUTINE SIMP
       integer, INTENT(in) :: resultsize
       integer, INTENT(in) :: den_ncomp
       integer, INTENT(in) :: isweep  ! isweep=0 or 1
+      integer, INTENT(in) :: fast_mode  ! fast_mode=0 or 1
       integer, INTENT(in) :: coflow_num_cells,Z_dir,R_dir
       real(amrex_real), INTENT(out) :: coflow_Z(0:coflow_num_cells)
       real(amrex_real), INTENT(out) :: coflow_R_of_Z(0:coflow_num_cells)
@@ -7587,17 +7589,25 @@ END SUBROUTINE SIMP
 
       call growntilebox(tilelo,tilehi,fablo,fabhi,growlo,growhi,0) 
 
-      call checkbound_array(fablo,fabhi,cellten_ptr,0,-1) 
       call checkbound_array(fablo,fabhi,lsfab_ptr,2,-1) 
       call checkbound_array1(fablo,fabhi,maskSEM_ptr,1,-1) 
       call checkbound_array1(fablo,fabhi,mask_ptr,2,-1) 
-       ! ngrow_distance>=4
-       ! ngrow_make_distance=ngrow_distance-1
-      call checkbound_array(fablo,fabhi,drag_ptr,3,-1) 
       call checkbound_array(fablo,fabhi,slopes_ptr,2,-1) 
       call checkbound_array(fablo,fabhi,den_ptr,1,-1) 
-      call checkbound_array(fablo,fabhi,vel_ptr,1,-1) 
-      call checkbound_array(fablo,fabhi,visco_ptr,1,-1) 
+
+      if (fast_mode.eq.1) then
+       !do nothing
+      else if (fast_mode.eq.0) then
+       call checkbound_array(fablo,fabhi,cellten_ptr,0,-1) 
+       ! ngrow_distance>=4
+       ! ngrow_make_distance=ngrow_distance-1
+       call checkbound_array(fablo,fabhi,drag_ptr,3,-1) 
+       call checkbound_array(fablo,fabhi,vel_ptr,1,-1) 
+       call checkbound_array(fablo,fabhi,visco_ptr,1,-1) 
+      else
+       print *,"fast_mode invalid ",fast_mode
+       stop
+      endif
 
       GRID_DATA_PARM%ncomp_sum_int_user1=ncomp_sum_int_user1
       GRID_DATA_PARM%ncomp_sum_int_user2=ncomp_sum_int_user2
@@ -7629,116 +7639,40 @@ END SUBROUTINE SIMP
        if (mask(D_DECL(i,j,k)).gt.zero) then
 
         call gridsten(xsten,xlo,i,j,k,fablo,bfact,dx,nhalf)
-
-         ! gradu is actually the Jacobian: (\partial u)/(\partial x)
-         ! i.e gradu(i,j)=\partial u_{i}/\partial x_{j}
-         ! The gradient of a vector is the TRANSPOSE of the Jacobian.
-         ! ( grad * (u^{T}) )_{ij}=\partial u_{j}/\partial x_{i}
-        do veldir=1,3
-        do dir=1,3
-         gradu(veldir,dir)=zero
-        enddo
-        enddo
-
-        do dir=1,SDIM
-         if (dir.eq.1) then
-          nbase=TENSOR_TRANSPOSE_UX-1
-         else if (dir.eq.2) then
-          nbase=TENSOR_TRANSPOSE_UY-1
-         else if ((dir.eq.SDIM).and.(SDIM.eq.3)) then
-          nbase=TENSOR_TRANSPOSE_UZ-1
-         else
-          print *,"dir invalid summass"
-          stop
-         endif
-
-         do veldir=1,SDIM
-          gradu(veldir,dir)=cellten(D_DECL(i,j,k),nbase+veldir) 
-         enddo
-        enddo ! dir
-
-        velcomp=1
-
-        if (levelrz.eq.COORDSYS_CARTESIAN) then
-         ! do nothing
-        else if (levelrz.eq.COORDSYS_RZ) then
-         if (SDIM.ne.2) then
-          print *,"dimension bust"
-          stop
-         endif
-         rr=xsten(0,1)
-         gradu(3,3)=vel(D_DECL(i,j,k),velcomp)/abs(rr)
-        else
-         print *,"levelrz invalid summass ",levelrz
-         stop
-        endif
-
-        vort(1)=gradu(3,2)-gradu(2,3) !w_y-v_z
-        vort(2)=gradu(1,3)-gradu(3,1) !u_z-w_x
-        vort(3)=gradu(2,1)-gradu(1,2) !v_x-u_y
-
-        do dir=1,num_materials*ngeom_recon
-         mofdata(dir)=slopes(D_DECL(i,j,k),dir)
-         mofdata_tess(dir)=mofdata(dir)
-        enddo
-
-        stack_error_level=0
-
-        ! before (mofdata_tess): fluids tessellate
-        ! after  (mofdata_tess): fluids and solids tessellate
-        ! EPS2
-        call multi_get_volume_tessellate( &
-         tid, &
-         tessellate_source, & !TESSELLATE_FLUIDS
-         tessellate_dest, & !TESSELLATE_ALL
-         bfact, &
-         dx,xsten,nhalf, &
-         mofdata_tess, &
-         geom_xtetlist(1,1,1,tid+1), &
-         nmax, &
-         nmax, &
-         SDIM)
-
-         ! tessellate==TESSELLATE_ALL (internal to stackerror)
-         ! in: fort_summass
-        call stackerror( &
-         geom_xtetlist(1,1,1,tid+1), &
-         xsten,nhalf,dx,bfact, &
-         xsten,nhalf, &
-         mofdata, &
-         mofdata_tess, &
-         errorparm, &
-         stack_error_level, &
-         max_level_adapt, &
-         time)
-
-         ! F1,E1,F2,E2,F3,E3,...
-        do dir=1,2*num_materials
-         idest=IQ_FE_SUM_COMP+dir
-         local_result(idest)=local_result(idest)+errorparm(dir)
-        enddo
-
         call Box_volumeFAST(bfact,dx,xsten,nhalf, &
          volgrid,cengrid,SDIM)
-
         mask_im=NINT(maskSEM(D_DECL(i,j,k)))
-        if ((mask_im.ge.1).and.(mask_im.le.num_materials)) then
-         volgrid=one
+
+        if (fast_mode.eq.0) then
+
+          ! gradu is actually the Jacobian: (\partial u)/(\partial x)
+          ! i.e gradu(i,j)=\partial u_{i}/\partial x_{j}
+          ! The gradient of a vector is the TRANSPOSE of the Jacobian.
+          ! ( grad * (u^{T}) )_{ij}=\partial u_{j}/\partial x_{i}
+         do veldir=1,3
+         do dir=1,3
+          gradu(veldir,dir)=zero
+         enddo
+         enddo
+
          do dir=1,SDIM
           if (dir.eq.1) then
-           cell_index=i
+           nbase=TENSOR_TRANSPOSE_UX-1
           else if (dir.eq.2) then
-           cell_index=j
-          else if ((dir.eq.3).and.(SDIM.eq.3)) then
-           cell_index=k
+           nbase=TENSOR_TRANSPOSE_UY-1
+          else if ((dir.eq.SDIM).and.(SDIM.eq.3)) then
+           nbase=TENSOR_TRANSPOSE_UZ-1
           else
-           print *,"dir invalid summass 2"
+           print *,"dir invalid summass"
            stop
           endif
-          call get_element_index(cell_index,element_index,sub_index,bfact)
-          volgrid=volgrid*cache_gauss_w(bfact,sub_index,SPTYPE)* &
-           bfact*dx(dir)/two
-         enddo ! dir=1..sdim
+
+          do veldir=1,SDIM
+           gradu(veldir,dir)=cellten(D_DECL(i,j,k),nbase+veldir) 
+          enddo
+         enddo ! dir
+
+         velcomp=1
 
          if (levelrz.eq.COORDSYS_CARTESIAN) then
           ! do nothing
@@ -7747,537 +7681,457 @@ END SUBROUTINE SIMP
            print *,"dimension bust"
            stop
           endif
-          volgrid=volgrid*two*Pi*xsten(0,1)
+          rr=xsten(0,1)
+          gradu(3,3)=vel(D_DECL(i,j,k),velcomp)/abs(rr)
          else
-          print *,"levelrz invalid ",levelrz
+          print *,"levelrz invalid summass ",levelrz
           stop
          endif
-         
-        else if (mask_im.eq.0) then
-         ! do nothing
-        else
-         print *,"maskSEM invalid"
-         stop
-        endif
-      
-        GRID_DATA_PARM%volgrid=volgrid
-        GRID_DATA_PARM%igrid=i
-        GRID_DATA_PARM%jgrid=j
-        GRID_DATA_PARM%kgrid=k
-        GRID_DATA_PARM%xsten=>xsten
 
-        do im=1,num_materials
-         LS_LOCAL(im)=lsfab(D_DECL(i,j,k),im)
-        enddo
-        call get_primary_material(dx,LS_LOCAL,im_primary)
+         vort(1)=gradu(3,2)-gradu(2,3) !w_y-v_z
+         vort(2)=gradu(1,3)-gradu(3,1) !u_z-w_x
+         vort(3)=gradu(2,1)-gradu(1,2) !v_x-u_y
 
-        do im=1,num_materials
+         do dir=1,num_materials*ngeom_recon
+          mofdata(dir)=slopes(D_DECL(i,j,k),dir)
+          mofdata_tess(dir)=mofdata(dir)
+         enddo
 
-         vofcomp=(im-1)*ngeom_recon+1
+         stack_error_level=0
 
-         local_flotsam=mofdata_tess(vofcomp)
+         ! before (mofdata_tess): fluids tessellate
+         ! after  (mofdata_tess): fluids and solids tessellate
+         ! EPS2
+         call multi_get_volume_tessellate( &
+          tid, &
+          tessellate_source, & !TESSELLATE_FLUIDS
+          tessellate_dest, & !TESSELLATE_ALL
+          bfact, &
+          dx,xsten,nhalf, &
+          mofdata_tess, &
+          geom_xtetlist(1,1,1,tid+1), &
+          nmax, &
+          nmax, &
+          SDIM)
 
-         do k1=k1lo,k1hi
-         do j1=-1,1
-         do i1=-1,1
-          ldata(D_DECL(i1+2,j1+2,k1+2))= &
-           lsfab(D_DECL(i+i1,j+j1,k+k1),im)
+          ! tessellate==TESSELLATE_ALL (internal to stackerror)
+          ! in: fort_summass
+         call stackerror( &
+          geom_xtetlist(1,1,1,tid+1), &
+          xsten,nhalf,dx,bfact, &
+          xsten,nhalf, &
+          mofdata, &
+          mofdata_tess, &
+          errorparm, &
+          stack_error_level, &
+          max_level_adapt, &
+          time)
 
-          if (ldata(D_DECL(i1+2,j1+2,k1+2)).ge.zero) then
-           local_flotsam=zero
+          ! F1,E1,F2,E2,F3,E3,...
+         do dir=1,2*num_materials
+          idest=IQ_FE_SUM_COMP+dir
+          local_result(idest)=local_result(idest)+errorparm(dir)
+         enddo
+
+         if ((mask_im.ge.1).and.(mask_im.le.num_materials)) then
+          volgrid=one
+          do dir=1,SDIM
+           if (dir.eq.1) then
+            cell_index=i
+           else if (dir.eq.2) then
+            cell_index=j
+           else if ((dir.eq.3).and.(SDIM.eq.3)) then
+            cell_index=k
+           else
+            print *,"dir invalid summass 2"
+            stop
+           endif
+           call get_element_index(cell_index,element_index,sub_index,bfact)
+           volgrid=volgrid*cache_gauss_w(bfact,sub_index,SPTYPE)* &
+            bfact*dx(dir)/two
+          enddo ! dir=1..sdim
+
+          if (levelrz.eq.COORDSYS_CARTESIAN) then
+           ! do nothing
+          else if (levelrz.eq.COORDSYS_RZ) then
+           if (SDIM.ne.2) then
+            print *,"dimension bust"
+            stop
+           endif
+           volgrid=volgrid*two*Pi*xsten(0,1)
+          else
+           print *,"levelrz invalid ",levelrz
+           stop
           endif
-
-         enddo
-         enddo
-         enddo
-          ! LSvolume is a volume fraction.
-          ! LScentroid is in an absolute coordinate system.
-         call getvolume( &
-          volcell_parm, & !intent(out)
-          bfact,dx,xsten,nhalf, &
-          ldata,LSvolume,LSfacearea, &
-          LScentroid,VOFTOL_MATERIAL,SDIM)
-
-         do dir=1,SDIM
-          cen_material(dir)=mofdata_tess(vofcomp+dir)+cengrid(dir)
-          LScen_material(dir)=LScentroid(dir)
-         enddo
-
-         do dir=1,SDIM
-          idest=IQ_CEN_SUM_COMP+dir+3*(im-1)
-          local_result(idest)=local_result(idest)+ &
-            volgrid*mofdata_tess(vofcomp)*cen_material(dir)
-          idest=IQ_LS_CEN_SUM_COMP+dir+3*(im-1)
-          local_result(idest)=local_result(idest)+ &
-            volgrid*LSvolume*LScen_material(dir)
-         enddo !dir=1,SDIM
-
-         idest=IQ_F_FLOTSAM_COMP+im
-         local_result(idest)=local_result(idest)+volgrid*local_flotsam
-
-         idest=IQ_LS_F_SUM_COMP+im
-         local_result(idest)=local_result(idest)+volgrid*LSvolume
-
-         dencore=den(D_DECL(i,j,k),ENUM_DENVAR+1+num_state_material*(im-1))
-         Tcore=den(D_DECL(i,j,k), &
-                   ENUM_TEMPERATUREVAR+1+num_state_material*(im-1))
-
-         idest=IQ_MASS_SUM_COMP+im
-         local_result(idest)=local_result(idest)+ &
-           dencore*volgrid*mofdata_tess(vofcomp)
-
-         do ispec=1,num_species_var
-          idest=IQ_SPECIES_MASS_SUM_COMP+(ispec-1)*num_materials+im
-          local_result(idest)=local_result(idest)+ &
-            dencore*volgrid*mofdata_tess(vofcomp)* &
-            den(D_DECL(i,j,k),2+ispec+num_state_material*(im-1))
-         enddo ! ispec=1..num_species_var
-
-         KECELL=zero
-
-         do dir=1,SDIM
-          velcomp=dir
-          idest=IQ_MOM_SUM_COMP+3*(im-1)+dir
-          local_result(idest)=local_result(idest)+ &
-            vel(D_DECL(i,j,k),velcomp)*volgrid*mofdata_tess(vofcomp)*dencore
-
-          KECELL=KECELL+vel(D_DECL(i,j,k),velcomp)**2
-         enddo ! dir=1..sdim
-
-         KECELL=half*KECELL
-
-         idest=IQ_KINETIC_ENERGY_SUM_COMP+im
-
-         local_kinetic_energy(im)= &
-           KECELL*volgrid*mofdata_tess(vofcomp)*dencore
-
-         local_result(idest)=local_result(idest)+local_kinetic_energy(im)
-
-         idest=IQ_ENERGY_SUM_COMP+im
-
-         call init_massfrac_parm(dencore,massfrac_parm,im)
-         do ispec=1,num_species_var
-          massfrac_parm(ispec)= &
-              den(D_DECL(i,j,k),(im-1)*num_state_material+2+ispec)
-         enddo
-         call INTERNAL_material(dencore,massfrac_parm, &
-           Tcore,ecore, &
-           fort_material_type(im),im)
-
-         totalE=dencore*(KECELL+ecore)*volgrid*mofdata_tess(vofcomp)
-         local_result(idest)=local_result(idest)+totalE
-
-        enddo  ! im=1..num_materials
-
-        do dir=1,3
-         idest=IQ_VORT_SUM_COMP+dir
-         local_result(idest)=local_result(idest)+volgrid*vort(dir)
-         idest=IQ_ENSTROPHY_SUM_COMP+1
-         if ((im_primary.ge.1).and.(im_primary.le.num_materials)) then
-          local_result(idest+im_primary-1)= &
-              local_result(idest+im_primary-1)+volgrid*(vort(dir)**2)
+          
+         else if (mask_im.eq.0) then
+          ! do nothing
          else
-          print *,"im_primary invalid"
+          print *,"maskSEM invalid"
           stop
          endif
-        enddo ! dir=1..3
-      
-        if ((ncomp_sum_int_user1.ge.1).or. &
-            (ncomp_sum_int_user2.ge.1)) then
+       
+         GRID_DATA_PARM%volgrid=volgrid
+         GRID_DATA_PARM%igrid=i
+         GRID_DATA_PARM%jgrid=j
+         GRID_DATA_PARM%kgrid=k
+         GRID_DATA_PARM%xsten=>xsten
+
+         do im=1,num_materials
+          LS_LOCAL(im)=lsfab(D_DECL(i,j,k),im)
+         enddo
+         call get_primary_material(dx,LS_LOCAL,im_primary)
+
+         do im=1,num_materials
+
+          vofcomp=(im-1)*ngeom_recon+1
+
+          local_flotsam=mofdata_tess(vofcomp)
+
+          do k1=k1lo,k1hi
+          do j1=-1,1
+          do i1=-1,1
+           ldata(D_DECL(i1+2,j1+2,k1+2))= &
+            lsfab(D_DECL(i+i1,j+j1,k+k1),im)
+
+           if (ldata(D_DECL(i1+2,j1+2,k1+2)).ge.zero) then
+            local_flotsam=zero
+           endif
+
+          enddo
+          enddo
+          enddo
+           ! LSvolume is a volume fraction.
+           ! LScentroid is in an absolute coordinate system.
+          call getvolume( &
+           volcell_parm, & !intent(out)
+           bfact,dx,xsten,nhalf, &
+           ldata,LSvolume,LSfacearea, &
+           LScentroid,VOFTOL_MATERIAL,SDIM)
+
+          do dir=1,SDIM
+           cen_material(dir)=mofdata_tess(vofcomp+dir)+cengrid(dir)
+           LScen_material(dir)=LScentroid(dir)
+          enddo
+
+          do dir=1,SDIM
+           idest=IQ_CEN_SUM_COMP+dir+3*(im-1)
+           local_result(idest)=local_result(idest)+ &
+             volgrid*mofdata_tess(vofcomp)*cen_material(dir)
+           idest=IQ_LS_CEN_SUM_COMP+dir+3*(im-1)
+           local_result(idest)=local_result(idest)+ &
+             volgrid*LSvolume*LScen_material(dir)
+          enddo !dir=1,SDIM
+
+          idest=IQ_F_FLOTSAM_COMP+im
+          local_result(idest)=local_result(idest)+volgrid*local_flotsam
+
+          idest=IQ_LS_F_SUM_COMP+im
+          local_result(idest)=local_result(idest)+volgrid*LSvolume
+
+          dencore=den(D_DECL(i,j,k),ENUM_DENVAR+1+num_state_material*(im-1))
+          Tcore=den(D_DECL(i,j,k), &
+                    ENUM_TEMPERATUREVAR+1+num_state_material*(im-1))
+
+          idest=IQ_MASS_SUM_COMP+im
+          local_result(idest)=local_result(idest)+ &
+            dencore*volgrid*mofdata_tess(vofcomp)
+
+          do ispec=1,num_species_var
+           idest=IQ_SPECIES_MASS_SUM_COMP+(ispec-1)*num_materials+im
+           local_result(idest)=local_result(idest)+ &
+             dencore*volgrid*mofdata_tess(vofcomp)* &
+             den(D_DECL(i,j,k),2+ispec+num_state_material*(im-1))
+          enddo ! ispec=1..num_species_var
+
+          KECELL=zero
+
+          do dir=1,SDIM
+           velcomp=dir
+           idest=IQ_MOM_SUM_COMP+3*(im-1)+dir
+           local_result(idest)=local_result(idest)+ &
+             vel(D_DECL(i,j,k),velcomp)*volgrid*mofdata_tess(vofcomp)*dencore
+
+           KECELL=KECELL+vel(D_DECL(i,j,k),velcomp)**2
+          enddo ! dir=1..sdim
+
+          KECELL=half*KECELL
+
+          idest=IQ_KINETIC_ENERGY_SUM_COMP+im
+
+          local_kinetic_energy(im)= &
+            KECELL*volgrid*mofdata_tess(vofcomp)*dencore
+
+          local_result(idest)=local_result(idest)+local_kinetic_energy(im)
+
+          idest=IQ_ENERGY_SUM_COMP+im
+
+          call init_massfrac_parm(dencore,massfrac_parm,im)
+          do ispec=1,num_species_var
+           massfrac_parm(ispec)= &
+               den(D_DECL(i,j,k),(im-1)*num_state_material+2+ispec)
+          enddo
+          call INTERNAL_material(dencore,massfrac_parm, &
+            Tcore,ecore, &
+            fort_material_type(im),im)
+
+          totalE=dencore*(KECELL+ecore)*volgrid*mofdata_tess(vofcomp)
+          local_result(idest)=local_result(idest)+totalE
+
+         enddo  ! im=1..num_materials
+
+         do dir=1,3
+          idest=IQ_VORT_SUM_COMP+dir
+          local_result(idest)=local_result(idest)+volgrid*vort(dir)
+          idest=IQ_ENSTROPHY_SUM_COMP+1
+          if ((im_primary.ge.1).and.(im_primary.le.num_materials)) then
+           local_result(idest+im_primary-1)= &
+               local_result(idest+im_primary-1)+volgrid*(vort(dir)**2)
+          else
+           print *,"im_primary invalid"
+           stop
+          endif
+         enddo ! dir=1..3
+       
+         if ((ncomp_sum_int_user1.ge.1).or. &
+             (ncomp_sum_int_user2.ge.1)) then
 
 !        if (is_in_probtype_list().eq.1) then
 
-         do im=1,ncomp_sum_int_user1
-          idest=IQ_USER_SUM_COMP+im
-          if (sumdata_sweep(idest).eq.0) then
-           ! do nothing
-          else
-           print *,"sumdata_sweep invalid"
-           stop
-          endif
-          if (isweep.eq.0) then
-           local_user_out1(im)=zero
-          else if (isweep.eq.1) then
-           local_user_out1(im)=resultALL(idest)
-          else
-           print *,"isweep invalid"
-           stop
-          endif
-         enddo !im=1,ncomp_sum_int_user1
-
-         do im=1,ncomp_sum_int_user2
-          idest=IQ_USER_SUM_COMP+ncomp_sum_int_user1+im
-          if (sumdata_sweep(idest).eq.1) then
-           ! do nothing
-          else
-           print *,"sumdata_sweep invalid"
-           stop
-          endif
-          local_user_out2(im)=zero
-         enddo !im=1,ncomp_sum_int_user2
-
-         call SUB_SUMINT(GRID_DATA_PARM,local_user_out1, &
-          local_user_out2,ncomp_sum_int_user1, &
-          ncomp_sum_int_user2,isweep)
-
-         if (isweep.eq.0) then
           do im=1,ncomp_sum_int_user1
            idest=IQ_USER_SUM_COMP+im
-           local_result(idest)=local_result(idest)+local_user_out1(im)
-          enddo
-         else if (isweep.eq.1) then
+           if (sumdata_sweep(idest).eq.0) then
+            ! do nothing
+           else
+            print *,"sumdata_sweep invalid"
+            stop
+           endif
+           if (isweep.eq.0) then
+            local_user_out1(im)=zero
+           else if (isweep.eq.1) then
+            local_user_out1(im)=resultALL(idest)
+           else
+            print *,"isweep invalid"
+            stop
+           endif
+          enddo !im=1,ncomp_sum_int_user1
+
           do im=1,ncomp_sum_int_user2
            idest=IQ_USER_SUM_COMP+ncomp_sum_int_user1+im
-           local_result(idest)=local_result(idest)+local_user_out2(im)
-          enddo
-         else
-          print *,"isweep invalid: ",isweep
-          stop
-         endif
+           if (sumdata_sweep(idest).eq.1) then
+            ! do nothing
+           else
+            print *,"sumdata_sweep invalid"
+            stop
+           endif
+           local_user_out2(im)=zero
+          enddo !im=1,ncomp_sum_int_user2
+
+          call SUB_SUMINT(GRID_DATA_PARM,local_user_out1, &
+           local_user_out2,ncomp_sum_int_user1, &
+           ncomp_sum_int_user2,isweep)
+
+          if (isweep.eq.0) then
+           do im=1,ncomp_sum_int_user1
+            idest=IQ_USER_SUM_COMP+im
+            local_result(idest)=local_result(idest)+local_user_out1(im)
+           enddo
+          else if (isweep.eq.1) then
+           do im=1,ncomp_sum_int_user2
+            idest=IQ_USER_SUM_COMP+ncomp_sum_int_user1+im
+            local_result(idest)=local_result(idest)+local_user_out2(im)
+           enddo
+          else
+           print *,"isweep invalid: ",isweep
+           stop
+          endif
 
 !        endif ! if (is_in_probtype_list().eq.1) then
 
-        else if ((ncomp_sum_int_user1.eq.0).and. &
-                 (ncomp_sum_int_user2.eq.0)) then
-         ! do nothing
-        else
-         print *,"ncomp_sum_int_user1 or ncomp_sum_int_user2 invalid"
-         stop
-        endif
-  
-        local_vort=sqrt(vort(1)**2+vort(2)**2+vort(3)**2)
-        do dir=1,SDIM
-         local_vel(dir)=vel(D_DECL(i,j,k),dir)
-         local_xsten(dir)=xsten(0,dir)
-        enddo
-        local_temperature=den(D_DECL(i,j,k),ENUM_TEMPERATUREVAR+1)
-        call get_vort_vel_error(time,local_xsten, &
-         local_vort,local_vel,local_temperature, &
-         local_vort_error,local_vel_error,local_temperature_error, &
-         vort_expect,vel_expect,temperature_expect, &
-         local_energy_moment)
-        
-        local_result(IQ_ENERGY_MOMENT_SUM_COMP+1)= &
-             local_result(IQ_ENERGY_MOMENT_SUM_COMP+1)+ &
-         local_energy_moment*local_kinetic_energy(1)
-
-        if (local_result(IQ_VORT_ERROR_SUM_COMP+1).lt.local_vort_error) then
-         local_result(IQ_VORT_ERROR_SUM_COMP+1)=local_vort_error
-        endif
-
-        if (local_result(IQ_TEMP_ERROR_SUM_COMP+1).lt. &
-            local_temperature_error) then
-         local_result(IQ_TEMP_ERROR_SUM_COMP+1)=local_temperature_error
-        endif
-
-        if (local_result(IQ_VEL_ERROR_SUM_COMP+1).lt.local_vel_error) then
-         local_result(IQ_VEL_ERROR_SUM_COMP+1)=local_vel_error
-        endif
-        if (isweep.eq.0) then
-         ! do nothing
-        else if (isweep.eq.1) then
-
-         if (local_vort_error.gt.zero) then
-          if (local_vort_error.gt. &
-              resultALL(IQ_VORT_ERROR_SUM_COMP+1)-VOFTOL_MATERIAL) then
-           print *,"**** POSITION OF MAX VORT ERROR ****"
-           do dir=1,SDIM
-            print *,"dir,xpos ",dir,local_xsten(dir)
-           enddo
-           print *,"time ",time
-           print *,"local_vort_error ",local_vort_error
-           print *,"EXPECTED mag vort ",vort_expect
-           print *,"ACTUAL mag vort ",local_vort
-          endif
-         else if (local_vort_error.eq.zero) then
+         else if ((ncomp_sum_int_user1.eq.0).and. &
+                  (ncomp_sum_int_user2.eq.0)) then
           ! do nothing
          else
-          print *,"local_vort_error invalid"
+          print *,"ncomp_sum_int_user1 or ncomp_sum_int_user2 invalid"
           stop
          endif
+   
+         local_vort=sqrt(vort(1)**2+vort(2)**2+vort(3)**2)
+         do dir=1,SDIM
+          local_vel(dir)=vel(D_DECL(i,j,k),dir)
+          local_xsten(dir)=xsten(0,dir)
+         enddo
+         local_temperature=den(D_DECL(i,j,k),ENUM_TEMPERATUREVAR+1)
+         call get_vort_vel_error(time,local_xsten, &
+          local_vort,local_vel,local_temperature, &
+          local_vort_error,local_vel_error,local_temperature_error, &
+          vort_expect,vel_expect,temperature_expect, &
+          local_energy_moment)
+         
+         local_result(IQ_ENERGY_MOMENT_SUM_COMP+1)= &
+              local_result(IQ_ENERGY_MOMENT_SUM_COMP+1)+ &
+          local_energy_moment*local_kinetic_energy(1)
 
-         if (local_temperature_error.gt.zero) then
-          if (local_temperature_error.gt. &
-              resultALL(IQ_TEMP_ERROR_SUM_COMP+1)-VOFTOL_MATERIAL) then
-           print *,"**** POSITION OF MAX TEMP ERROR ****"
-           do dir=1,SDIM
-            print *,"dir,xpos ",dir,local_xsten(dir)
-           enddo
-           print *,"time ",time
-           print *,"local_temperature_error ",local_temperature_error
-           print *,"EXPECTED temperature ",temperature_expect
-           print *,"ACTUAL temperature ",local_temperature
-          endif
-         else if (local_temperature_error.eq.zero) then
+         if (local_result(IQ_VORT_ERROR_SUM_COMP+1).lt.local_vort_error) then
+          local_result(IQ_VORT_ERROR_SUM_COMP+1)=local_vort_error
+         endif
+
+         if (local_result(IQ_TEMP_ERROR_SUM_COMP+1).lt. &
+             local_temperature_error) then
+          local_result(IQ_TEMP_ERROR_SUM_COMP+1)=local_temperature_error
+         endif
+
+         if (local_result(IQ_VEL_ERROR_SUM_COMP+1).lt.local_vel_error) then
+          local_result(IQ_VEL_ERROR_SUM_COMP+1)=local_vel_error
+         endif
+
+         if (isweep.eq.0) then
           ! do nothing
-         else
-          print *,"local_temperature_error invalid"
-          stop
-         endif
+         else if (isweep.eq.1) then
 
-         if (local_vel_error.gt.zero) then
-          if (local_vel_error.gt.resultALL(IQ_VEL_ERROR_SUM_COMP+1)-VOFTOL_MATERIAL) then
-           print *,"**** POSITION OF MAX VEL ERROR ****"
-           do dir=1,SDIM
-            print *,"dir,xpos ",dir,local_xsten(dir)
-           enddo
-           print *,"time ",time
-           print *,"local_vel_error ",local_vel_error
-           do dir=1,SDIM
-            print *,"dir, EXPECTED vel ",dir,vel_expect(dir)
-            print *,"dir, ACTUAL vel ",dir,local_vel(dir)
-           enddo
-          endif
-         else if (local_vel_error.eq.zero) then
-          ! do nothing
-         else
-          print *,"local_vel_error invalid"
-          stop
-         endif
-
-        else
-         print *,"isweep invalid"
-         stop
-        endif
-
-        idest=IQ_LEFT_PRESSURE_SUM_COMP+1
-        if (xsten(-1,1).le.problox+VOFTOL_MATERIAL*dx(1)) then
-         local_result(idest)=local_result(idest)+ &
-          volgrid*vel(D_DECL(i,j,k),STATECOMP_PRES+1) 
-         local_result(idest+2)=local_result(idest+2)+volgrid
-        endif
-        idest=IQ_LEFT_PRESSURE_SUM_COMP+2
-        if (xsten(1,1).ge.probhix-VOFTOL_MATERIAL*dx(1)) then
-         local_result(idest)=local_result(idest)+ &
-          volgrid*vel(D_DECL(i,j,k),STATECOMP_PRES+1) 
-         local_result(idest+2)=local_result(idest+2)+volgrid
-        endif
-
-        do im=1,num_materials
-
-         idest=IQ_MINSTATE_SUM_COMP+2*(im-1)+1
-         isrc=num_state_material*(im-1)+1
-         if (local_result(idest).gt.den(D_DECL(i,j,k),isrc)) then
-          local_result(idest)=den(D_DECL(i,j,k),isrc)
-         endif
-         idest=idest+1
-         isrc=isrc+1
-
-         if (local_result(idest).gt.den(D_DECL(i,j,k),isrc)) then
-          local_result(idest)=den(D_DECL(i,j,k),isrc)
-         endif
-
-         idest=IQ_MAXSTATE_SUM_COMP+2*(im-1)+1
-         isrc=num_state_material*(im-1)+1
-         if (local_result(idest).lt.den(D_DECL(i,j,k),isrc)) then
-          local_result(idest)=den(D_DECL(i,j,k),isrc)
-         endif
-         idest=idest+1
-         isrc=isrc+1
-
-         if (local_result(idest).lt.den(D_DECL(i,j,k),isrc)) then
-          local_result(idest)=den(D_DECL(i,j,k),isrc)
-         endif
-
-        enddo  ! im=1..num_materials
-
-        do dir=1,SDIM
-         ii=0
-         jj=0
-         kk=0
-         if (dir.eq.1) then
-          ii=1
-         else if (dir.eq.2) then
-          jj=1
-         else if ((dir.eq.3).and.(SDIM.eq.3)) then
-          kk=1
-         else
-          print *,"dir invalid summass 3"
-          stop
-         endif
-         xcen=xsten(0,dir)
-
-         do iside=0,1
-
-          do im=1,num_materials
-
-           if (iside.eq.0) then
-            xbottom=xsten(-2,dir)
-            xtop=xcen
-            ls_below=lsfab(D_DECL(i-ii,j-jj,k-kk),im)
-            ls_above=lsfab(D_DECL(i,j,k),im)
-           else if (iside.eq.1) then
-            xbottom=xcen
-            xtop=xsten(2,dir)
-            ls_below=lsfab(D_DECL(i,j,k),im)
-            ls_above=lsfab(D_DECL(i+ii,j+jj,k+kk),im)
-           else
-            print *,"iside invalid"
-            stop
-           endif
-
-           if ((ls_below*ls_above.le.zero).and. &
-               (abs(ls_below)+abs(ls_above).ge.EPS2*dx(1))) then
- 
-            if (ls_below.eq.zero) then
-             xcrit=xbottom
-            else if (ls_above.eq.zero) then
-             xcrit=xtop
-            else  ! phi-phi0=slope(x-x0) x=-phi0/slope+x0
-             xcrit=xbottom-ls_below*(xtop-xbottom)/ &
-                (ls_above-ls_below)
-            endif
-
-            do dir3=1,SDIM
-             cen_material(dir3)=xsten(0,dir3)
+          if (local_vort_error.gt.zero) then
+           if (local_vort_error.gt. &
+               resultALL(IQ_VORT_ERROR_SUM_COMP+1)-VOFTOL_MATERIAL) then
+            print *,"**** POSITION OF MAX VORT ERROR ****"
+            do dir=1,SDIM
+             print *,"dir,xpos ",dir,local_xsten(dir)
             enddo
-            cen_material(dir)=xcrit
+            print *,"time ",time
+            print *,"local_vort_error ",local_vort_error
+            print *,"EXPECTED mag vort ",vort_expect
+            print *,"ACTUAL mag vort ",local_vort
+           endif
+          else if (local_vort_error.eq.zero) then
+           ! do nothing
+          else
+           print *,"local_vort_error invalid"
+           stop
+          endif
 
-            idest=IQ_MININT_SUM_COMP+3*(im-1)+dir
-            if (xcrit.lt.local_result(idest)) then
-             local_result(idest)=xcrit
-            endif
-            idest=IQ_MAXINT_SUM_COMP+3*(im-1)+dir
-            if (xcrit.gt.local_result(idest)) then
-             local_result(idest)=xcrit
-            endif
-        
-            if (slice_dir+1.eq.dir) then
-             in_slice=1
-             do dir3=1,SDIM
-              if (dir3.ne.dir) then
-               if (xslice(dir3).lt.xsten(-1,dir3)-VOFTOL_MATERIAL*dx(dir3)) then
-                in_slice=0
-               else if (xslice(dir3).gt.xsten(1,dir3)+VOFTOL_MATERIAL*dx(dir3)) then    
-                in_slice=0
-               endif
-              endif ! dir3<>dir ?
-             enddo ! dir3
-             if (in_slice.eq.1) then
-              idest=IQ_MININT_SLICE_SUM_COMP+im
-              if (xcrit.lt.local_result(idest)) then
-               local_result(idest)=xcrit
-              endif
-              idest=IQ_MAXINT_SLICE_SUM_COMP+im
-              if (xcrit.gt.local_result(idest)) then
-               local_result(idest)=xcrit
-              endif
-             else if (in_slice.eq.0) then
-              ! do nothing
-             else
-              print *,"in_slice invalid"
-              stop
-             endif
-            endif ! slice_dir+1 == dir ?
-            
-            if ((dir.eq.SDIM).and.(im.eq.1).and.(i.eq.0)) then
-             idest=IQ_XNOT_AMP_SUM_COMP+1
-             if (xcrit.gt.local_result(idest)) then
-              local_result(idest)=xcrit
-             endif
-            endif
+          if (local_temperature_error.gt.zero) then
+           if (local_temperature_error.gt. &
+               resultALL(IQ_TEMP_ERROR_SUM_COMP+1)-VOFTOL_MATERIAL) then
+            print *,"**** POSITION OF MAX TEMP ERROR ****"
+            do dir=1,SDIM
+             print *,"dir,xpos ",dir,local_xsten(dir)
+            enddo
+            print *,"time ",time
+            print *,"local_temperature_error ",local_temperature_error
+            print *,"EXPECTED temperature ",temperature_expect
+            print *,"ACTUAL temperature ",local_temperature
+           endif
+          else if (local_temperature_error.eq.zero) then
+           ! do nothing
+          else
+           print *,"local_temperature_error invalid"
+           stop
+          endif
 
-            if (isweep.eq.0) then
-             ! do nothing
-            else if (isweep.eq.1) then
+          if (local_vel_error.gt.zero) then
+           if (local_vel_error.gt. &
+               resultALL(IQ_VEL_ERROR_SUM_COMP+1)-VOFTOL_MATERIAL) then
+            print *,"**** POSITION OF MAX VEL ERROR ****"
+            do dir=1,SDIM
+             print *,"dir,xpos ",dir,local_xsten(dir)
+            enddo
+            print *,"time ",time
+            print *,"local_vel_error ",local_vel_error
+            do dir=1,SDIM
+             print *,"dir, EXPECTED vel ",dir,vel_expect(dir)
+             print *,"dir, ACTUAL vel ",dir,local_vel(dir)
+            enddo
+           endif
+          else if (local_vel_error.eq.zero) then
+           ! do nothing
+          else
+           print *,"local_vel_error invalid"
+           stop
+          endif
 
-             do dir2=1,SDIM
-              xboundary(dir2)=xsten(0,dir2)
-              cengrid(dir2)=resultALL(IQ_CEN_SUM_COMP+dir2+3*(im-1))
-             enddo
-             xboundary(dir)=xcrit
-             distbound=zero
-             do dir2=1,SDIM
-              distbound=distbound+(xboundary(dir2)-cengrid(dir2))**2
-             enddo
-             distbound=sqrt(distbound)
-             idest=IQ_MINCEN_SUM_COMP+im
-             if (distbound.lt.local_result(idest)) then
-              local_result(idest)=distbound
-             endif
-             idest=IQ_MAXCEN_SUM_COMP+im
-             if (distbound.gt.local_result(idest)) then
-              local_result(idest)=distbound
-             endif 
- 
-            else
-             print *,"isweep invalid"
-             stop
-            endif
+         else
+          print *,"isweep invalid"
+          stop
+         endif
 
-           endif  ! change of sign
-          enddo ! im
-         enddo ! iside
-        enddo ! dir
+         idest=IQ_LEFT_PRESSURE_SUM_COMP+1
+         if (xsten(-1,1).le.problox+VOFTOL_MATERIAL*dx(1)) then
+          local_result(idest)=local_result(idest)+ &
+           volgrid*vel(D_DECL(i,j,k),STATECOMP_PRES+1) 
+          local_result(idest+2)=local_result(idest+2)+volgrid
+         endif
+         idest=IQ_LEFT_PRESSURE_SUM_COMP+2
+         if (xsten(1,1).ge.probhix-VOFTOL_MATERIAL*dx(1)) then
+          local_result(idest)=local_result(idest)+ &
+           volgrid*vel(D_DECL(i,j,k),STATECOMP_PRES+1) 
+          local_result(idest+2)=local_result(idest+2)+volgrid
+         endif
 
-       endif  ! mask>0
+         do im=1,num_materials
 
-      enddo
-      enddo
-      enddo  ! i,j,k
+          idest=IQ_MINSTATE_SUM_COMP+2*(im-1)+1
+          isrc=num_state_material*(im-1)+1
+          if (local_result(idest).gt.den(D_DECL(i,j,k),isrc)) then
+           local_result(idest)=den(D_DECL(i,j,k),isrc)
+          endif
+          idest=idest+1
+          isrc=isrc+1
 
-       ! coflow_num_cells is a parameter.
-      if (coflow_num_cells.gt.0) then
+          if (local_result(idest).gt.den(D_DECL(i,j,k),isrc)) then
+           local_result(idest)=den(D_DECL(i,j,k),isrc)
+          endif
 
-       if (SDIM.eq.2) then
+          idest=IQ_MAXSTATE_SUM_COMP+2*(im-1)+1
+          isrc=num_state_material*(im-1)+1
+          if (local_result(idest).lt.den(D_DECL(i,j,k),isrc)) then
+           local_result(idest)=den(D_DECL(i,j,k),isrc)
+          endif
+          idest=idest+1
+          isrc=isrc+1
 
-         ! r=h(z)
-        if ((Z_dir.eq.SDIM-1).and.(R_dir.eq.0)) then
-       
-         k=0 
-         do j = growlo(2),growhi(2)+1
-         do i = growlo(1),growhi(1)
-          if ((mask(D_DECL(i,j,k)).gt.zero).and. &
-              (mask(D_DECL(i,j-1,k)).gt.zero).and. &
-              (mask(D_DECL(i+1,j,k)).gt.zero).and. &
-              (mask(D_DECL(i+1,j-1,k)).gt.zero).and. &
-              (mask(D_DECL(i-1,j,k)).gt.zero).and. &
-              (mask(D_DECL(i-1,j-1,k)).gt.zero)) then
-           dir=R_dir+1  !R_dir=0 r=h(z)  dir=1
-           im=1
+          if (local_result(idest).lt.den(D_DECL(i,j,k),isrc)) then
+           local_result(idest)=den(D_DECL(i,j,k),isrc)
+          endif
 
-           do iside=0,1
-            dirMAC=1 ! y direction
-            call gridstenMAC(xstenMAC,xlo,i,j,k,fablo,bfact,dx,nhalf,dirMAC)
+         enddo  ! im=1..num_materials
 
-            xcen=xstenMAC(0,dir) ! R_dir=0  dir=R_dir+1=1
+         do dir=1,SDIM
+          ii=0
+          jj=0
+          kk=0
+          if (dir.eq.1) then
+           ii=1
+          else if (dir.eq.2) then
+           jj=1
+          else if ((dir.eq.3).and.(SDIM.eq.3)) then
+           kk=1
+          else
+           print *,"dir invalid summass 3"
+           stop
+          endif
+          xcen=xsten(0,dir)
+
+          do iside=0,1
+
+           do im=1,num_materials
 
             if (iside.eq.0) then
-             xbottom=xstenMAC(-2,dir)
+             xbottom=xsten(-2,dir)
              xtop=xcen
-             ls_below=half*(lsfab(D_DECL(i-1,j,k),im)+ &
-                lsfab(D_DECL(i-1,j-1,k),im))
-             ls_above=half*(lsfab(D_DECL(i,j,k),im)+ &
-                lsfab(D_DECL(i,j-1,k),im))
+             ls_below=lsfab(D_DECL(i-ii,j-jj,k-kk),im)
+             ls_above=lsfab(D_DECL(i,j,k),im)
             else if (iside.eq.1) then
              xbottom=xcen
-             xtop=xstenMAC(2,dir)
-             ls_below=half*(lsfab(D_DECL(i,j,k),im)+ &
-                lsfab(D_DECL(i,j-1,k),im))
-             ls_above=half*(lsfab(D_DECL(i+1,j,k),im)+ &
-                lsfab(D_DECL(i+1,j-1,k),im))
+             xtop=xsten(2,dir)
+             ls_below=lsfab(D_DECL(i,j,k),im)
+             ls_above=lsfab(D_DECL(i+ii,j+jj,k+kk),im)
             else
              print *,"iside invalid"
              stop
             endif
 
-             ! coordinate along streamwise direction starts at 0
-             ! Z_dir=sdim-1
-             ! dirMAC=1
-             ! r=h(z)
-            ZZgrid=xstenMAC(0,Z_dir+1)-problo(Z_dir+1)
-            dz_external=(probhi(Z_dir+1)-problo(Z_dir+1))/coflow_num_cells
-             ! j_external * dz_external = ZZgrid
-            j_external=NINT(ZZgrid/dz_external)  ! round to nearest whole int. 
-            if ((j_external.lt.0).or.(j_external.gt.coflow_num_cells)) then
-             print *,"j_external invalid"
-             stop
-            endif
-            coflow_Z(j_external)=j_external*dz_external
-
             if ((ls_below*ls_above.le.zero).and. &
                 (abs(ls_below)+abs(ls_above).ge.EPS2*dx(1))) then
-
+  
              if (ls_below.eq.zero) then
               xcrit=xbottom
              else if (ls_above.eq.zero) then
@@ -8287,75 +8141,177 @@ END SUBROUTINE SIMP
                  (ls_above-ls_below)
              endif
 
-             coflow_R_of_Z(j_external)=xcrit
-            endif ! interface found
-           enddo ! iside
-          endif  ! mask>0
-         enddo
-         enddo
+             do dir3=1,SDIM
+              cen_material(dir3)=xsten(0,dir3)
+             enddo
+             cen_material(dir)=xcrit
+
+             idest=IQ_MININT_SUM_COMP+3*(im-1)+dir
+             if (xcrit.lt.local_result(idest)) then
+              local_result(idest)=xcrit
+             endif
+             idest=IQ_MAXINT_SUM_COMP+3*(im-1)+dir
+             if (xcrit.gt.local_result(idest)) then
+              local_result(idest)=xcrit
+             endif
+         
+             if (slice_dir+1.eq.dir) then
+              in_slice=1
+              do dir3=1,SDIM
+               if (dir3.ne.dir) then
+                if (xslice(dir3).lt. &
+                    xsten(-1,dir3)-VOFTOL_MATERIAL*dx(dir3)) then
+                 in_slice=0
+                else if (xslice(dir3).gt. &
+                         xsten(1,dir3)+VOFTOL_MATERIAL*dx(dir3)) then    
+                 in_slice=0
+                endif
+               endif ! dir3<>dir ?
+              enddo ! dir3
+              if (in_slice.eq.1) then
+               idest=IQ_MININT_SLICE_SUM_COMP+im
+               if (xcrit.lt.local_result(idest)) then
+                local_result(idest)=xcrit
+               endif
+               idest=IQ_MAXINT_SLICE_SUM_COMP+im
+               if (xcrit.gt.local_result(idest)) then
+                local_result(idest)=xcrit
+               endif
+              else if (in_slice.eq.0) then
+               ! do nothing
+              else
+               print *,"in_slice invalid"
+               stop
+              endif
+             endif ! slice_dir+1 == dir ?
+             
+             if ((dir.eq.SDIM).and.(im.eq.1).and.(i.eq.0)) then
+              idest=IQ_XNOT_AMP_SUM_COMP+1
+              if (xcrit.gt.local_result(idest)) then
+               local_result(idest)=xcrit
+              endif
+             endif
+
+             if (isweep.eq.0) then
+              ! do nothing
+             else if (isweep.eq.1) then
+
+              do dir2=1,SDIM
+               xboundary(dir2)=xsten(0,dir2)
+               cengrid(dir2)=resultALL(IQ_CEN_SUM_COMP+dir2+3*(im-1))
+              enddo
+              xboundary(dir)=xcrit
+              distbound=zero
+              do dir2=1,SDIM
+               distbound=distbound+(xboundary(dir2)-cengrid(dir2))**2
+              enddo
+              distbound=sqrt(distbound)
+              idest=IQ_MINCEN_SUM_COMP+im
+              if (distbound.lt.local_result(idest)) then
+               local_result(idest)=distbound
+              endif
+              idest=IQ_MAXCEN_SUM_COMP+im
+              if (distbound.gt.local_result(idest)) then
+               local_result(idest)=distbound
+              endif 
+  
+             else
+              print *,"isweep invalid ",isweep
+              stop
+             endif
+
+            endif  ! change of sign
+           enddo ! im
+          enddo ! iside
+         enddo ! dir
+
+        else if (fast_mode.eq.1) then
+
+         if (isweep.eq.0) then
+          !do nothing
+         else
+          print *,"expecting isweep==0 if fast_mode==1 ",isweep
+          stop
+         endif
+
+         do im=1,num_materials
+
+          idest=IQ_MAXSTATE_SUM_COMP+2*(im-1)+1
+          isrc=num_state_material*(im-1)+1
+          if (local_result(idest).lt.den(D_DECL(i,j,k),isrc)) then
+           local_result(idest)=den(D_DECL(i,j,k),isrc)
+          endif
+          idest=idest+1
+          isrc=isrc+1
+
+          if (local_result(idest).lt.den(D_DECL(i,j,k),isrc)) then
+           local_result(idest)=den(D_DECL(i,j,k),isrc)
+          endif
+
+         enddo  ! im=1..num_materials
 
         else
-         print *,"Z_dir,R_dir option not supported"
+         print *,"fast_mode invalid ",fast_mode
          stop
         endif
 
-       else if (SDIM.eq.3) then
+       endif  ! mask>0
 
-         ! z=h(x)
-        if ((Z_dir.eq.0).and.(R_dir.eq.SDIM-1)) then
-       
-         j=0 
-         if ((j.ge.growlo(2)).and. &
-             (j.le.growhi(2))) then
+      enddo
+      enddo
+      enddo  ! i,j,k
 
-          do i = growlo(1),growhi(1)+1
-          do k = growlo(3),growhi(3) 
+      if (fast_mode.eq.0) then
+
+        ! coflow_num_cells is a parameter.
+       if (coflow_num_cells.gt.0) then
+
+        if (SDIM.eq.2) then
+
+          ! r=h(z)
+         if ((Z_dir.eq.SDIM-1).and.(R_dir.eq.0)) then
+        
+          k=0 
+          do j = growlo(2),growhi(2)+1
+          do i = growlo(1),growhi(1)
            if ((mask(D_DECL(i,j,k)).gt.zero).and. &
+               (mask(D_DECL(i,j-1,k)).gt.zero).and. &
+               (mask(D_DECL(i+1,j,k)).gt.zero).and. &
+               (mask(D_DECL(i+1,j-1,k)).gt.zero).and. &
                (mask(D_DECL(i-1,j,k)).gt.zero).and. &
-               (mask(D_DECL(i,j,k+1)).gt.zero).and. &
-               (mask(D_DECL(i-1,j,k+1)).gt.zero).and. &
-               (mask(D_DECL(i,j,k-1)).gt.zero).and. &
-               (mask(D_DECL(i-1,j,k-1)).gt.zero)) then
-            dir=R_dir+1  ! R_dir=sdim-1  dir=sdim  z=h(x)
-            im=1  ! check liquid height
-            vofcomp=(im-1)*ngeom_recon+1
+               (mask(D_DECL(i-1,j-1,k)).gt.zero)) then
+            dir=R_dir+1  !R_dir=0 r=h(z)  dir=1
+            im=1
 
             do iside=0,1
-             dirMAC=0 ! x direction
+             dirMAC=1 ! y direction
              call gridstenMAC(xstenMAC,xlo,i,j,k,fablo,bfact,dx,nhalf,dirMAC)
 
-              ! R_dir=sdim-1  dir=sdim  z=h(x)
-             xcen=xstenMAC(0,dir)
+             xcen=xstenMAC(0,dir) ! R_dir=0  dir=R_dir+1=1
 
              if (iside.eq.0) then
               xbottom=xstenMAC(-2,dir)
               xtop=xcen
-              ls_below=half*(lsfab(D_DECL(i-1,j,k-1),im)+ &
-                lsfab(D_DECL(i,j,k-1),im))
-              ls_above=half*(lsfab(D_DECL(i-1,j,k),im)+ &
-                lsfab(D_DECL(i,j,k),im))
-              vof_below=half*(slopes(D_DECL(i-1,j,k-1),vofcomp)+ &
-                slopes(D_DECL(i,j,k-1),vofcomp))
-              vof_above=half*(slopes(D_DECL(i-1,j,k),vofcomp)+ &
-                slopes(D_DECL(i,j,k),vofcomp))
+              ls_below=half*(lsfab(D_DECL(i-1,j,k),im)+ &
+                 lsfab(D_DECL(i-1,j-1,k),im))
+              ls_above=half*(lsfab(D_DECL(i,j,k),im)+ &
+                 lsfab(D_DECL(i,j-1,k),im))
              else if (iside.eq.1) then
               xbottom=xcen
               xtop=xstenMAC(2,dir)
-              ls_below=half*(lsfab(D_DECL(i-1,j,k),im)+ &
-                 lsfab(D_DECL(i,j,k),im))
-              ls_above=half*(lsfab(D_DECL(i-1,j,k+1),im)+ &
-                 lsfab(D_DECL(i,j,k+1),im))
-              vof_below=half*(slopes(D_DECL(i-1,j,k),vofcomp)+ &
-                slopes(D_DECL(i,j,k),vofcomp))
-              vof_above=half*(slopes(D_DECL(i-1,j,k+1),vofcomp)+ &
-                slopes(D_DECL(i,j,k+1),vofcomp))
+              ls_below=half*(lsfab(D_DECL(i,j,k),im)+ &
+                 lsfab(D_DECL(i,j-1,k),im))
+              ls_above=half*(lsfab(D_DECL(i+1,j,k),im)+ &
+                 lsfab(D_DECL(i+1,j-1,k),im))
              else
               print *,"iside invalid"
               stop
              endif
 
-              ! Z_dir=0 R_dir=sdim-1 dir=sdim  z=h(x) 
               ! coordinate along streamwise direction starts at 0
+              ! Z_dir=sdim-1
+              ! dirMAC=1
+              ! r=h(z)
              ZZgrid=xstenMAC(0,Z_dir+1)-problo(Z_dir+1)
              dz_external=(probhi(Z_dir+1)-problo(Z_dir+1))/coflow_num_cells
               ! j_external * dz_external = ZZgrid
@@ -8366,65 +8322,163 @@ END SUBROUTINE SIMP
              endif
              coflow_Z(j_external)=j_external*dz_external
 
-             use_vof_height=1
+             if ((ls_below*ls_above.le.zero).and. &
+                 (abs(ls_below)+abs(ls_above).ge.EPS2*dx(1))) then
 
-              ! R_dir=sdim-1  dir=sdim  z=h(x)
-             if (use_vof_height.eq.0) then
-
-              if ((ls_below*ls_above.le.zero).and. &
-                  (abs(ls_below)+abs(ls_above).ge.EPS2*dx(1))) then
-
-               if (ls_below.eq.zero) then
-                xcrit=xbottom
-               else if (ls_above.eq.zero) then
-                xcrit=xtop
-               else  ! phi-phi0=slope(x-x0) x=-phi0/slope+x0
-                xcrit=xbottom-ls_below*(xtop-xbottom)/ &
+              if (ls_below.eq.zero) then
+               xcrit=xbottom
+              else if (ls_above.eq.zero) then
+               xcrit=xtop
+              else  ! phi-phi0=slope(x-x0) x=-phi0/slope+x0
+               xcrit=xbottom-ls_below*(xtop-xbottom)/ &
                   (ls_above-ls_below)
-               endif
- 
-               coflow_R_of_Z(j_external)=xcrit
-              endif ! interface found
-
-             else if (use_vof_height.eq.1) then
-              vof_face=half*(vof_below+vof_above)
-              if ((vof_face.ge.one/four).and. &
-                  (vof_face.le.three/four)) then
-               if (vof_below.gt.vof_above) then
-                xcrit=xstenMAC(-3,dir)+ &
-                 (xstenMAC(1,dir)-xstenMAC(-3,dir))*vof_face
-               else
-                xcrit=xstenMAC(3,dir)- &
-                 (xstenMAC(3,dir)-xstenMAC(-1,dir))*vof_face
-               endif
-               coflow_R_of_Z(j_external)=xcrit
               endif
-             else
-              print *,"use_vof_height invalid"
-              stop
-             endif
 
+              coflow_R_of_Z(j_external)=xcrit
+             endif ! interface found
             enddo ! iside
            endif  ! mask>0
           enddo
-          enddo ! i,j
+          enddo
 
-         endif ! j=0 in grid.
+         else
+          print *,"Z_dir,R_dir option not supported"
+          stop
+         endif
+
+        else if (SDIM.eq.3) then
+
+          ! z=h(x)
+         if ((Z_dir.eq.0).and.(R_dir.eq.SDIM-1)) then
+        
+          j=0 
+          if ((j.ge.growlo(2)).and. &
+              (j.le.growhi(2))) then
+
+           do i = growlo(1),growhi(1)+1
+           do k = growlo(3),growhi(3) 
+            if ((mask(D_DECL(i,j,k)).gt.zero).and. &
+                (mask(D_DECL(i-1,j,k)).gt.zero).and. &
+                (mask(D_DECL(i,j,k+1)).gt.zero).and. &
+                (mask(D_DECL(i-1,j,k+1)).gt.zero).and. &
+                (mask(D_DECL(i,j,k-1)).gt.zero).and. &
+                (mask(D_DECL(i-1,j,k-1)).gt.zero)) then
+             dir=R_dir+1  ! R_dir=sdim-1  dir=sdim  z=h(x)
+             im=1  ! check liquid height
+             vofcomp=(im-1)*ngeom_recon+1
+
+             do iside=0,1
+              dirMAC=0 ! x direction
+              call gridstenMAC(xstenMAC,xlo,i,j,k,fablo,bfact,dx,nhalf,dirMAC)
+
+               ! R_dir=sdim-1  dir=sdim  z=h(x)
+              xcen=xstenMAC(0,dir)
+
+              if (iside.eq.0) then
+               xbottom=xstenMAC(-2,dir)
+               xtop=xcen
+               ls_below=half*(lsfab(D_DECL(i-1,j,k-1),im)+ &
+                 lsfab(D_DECL(i,j,k-1),im))
+               ls_above=half*(lsfab(D_DECL(i-1,j,k),im)+ &
+                 lsfab(D_DECL(i,j,k),im))
+               vof_below=half*(slopes(D_DECL(i-1,j,k-1),vofcomp)+ &
+                 slopes(D_DECL(i,j,k-1),vofcomp))
+               vof_above=half*(slopes(D_DECL(i-1,j,k),vofcomp)+ &
+                 slopes(D_DECL(i,j,k),vofcomp))
+              else if (iside.eq.1) then
+               xbottom=xcen
+               xtop=xstenMAC(2,dir)
+               ls_below=half*(lsfab(D_DECL(i-1,j,k),im)+ &
+                  lsfab(D_DECL(i,j,k),im))
+               ls_above=half*(lsfab(D_DECL(i-1,j,k+1),im)+ &
+                  lsfab(D_DECL(i,j,k+1),im))
+               vof_below=half*(slopes(D_DECL(i-1,j,k),vofcomp)+ &
+                 slopes(D_DECL(i,j,k),vofcomp))
+               vof_above=half*(slopes(D_DECL(i-1,j,k+1),vofcomp)+ &
+                 slopes(D_DECL(i,j,k+1),vofcomp))
+              else
+               print *,"iside invalid"
+               stop
+              endif
+
+               ! Z_dir=0 R_dir=sdim-1 dir=sdim  z=h(x) 
+               ! coordinate along streamwise direction starts at 0
+              ZZgrid=xstenMAC(0,Z_dir+1)-problo(Z_dir+1)
+              dz_external=(probhi(Z_dir+1)-problo(Z_dir+1))/coflow_num_cells
+               ! j_external * dz_external = ZZgrid
+              j_external=NINT(ZZgrid/dz_external)  ! round to nearest whole int. 
+              if ((j_external.lt.0).or.(j_external.gt.coflow_num_cells)) then
+               print *,"j_external invalid"
+               stop
+              endif
+              coflow_Z(j_external)=j_external*dz_external
+
+              use_vof_height=1
+
+               ! R_dir=sdim-1  dir=sdim  z=h(x)
+              if (use_vof_height.eq.0) then
+
+               if ((ls_below*ls_above.le.zero).and. &
+                   (abs(ls_below)+abs(ls_above).ge.EPS2*dx(1))) then
+
+                if (ls_below.eq.zero) then
+                 xcrit=xbottom
+                else if (ls_above.eq.zero) then
+                 xcrit=xtop
+                else  ! phi-phi0=slope(x-x0) x=-phi0/slope+x0
+                 xcrit=xbottom-ls_below*(xtop-xbottom)/ &
+                   (ls_above-ls_below)
+                endif
+  
+                coflow_R_of_Z(j_external)=xcrit
+               endif ! interface found
+
+              else if (use_vof_height.eq.1) then
+               vof_face=half*(vof_below+vof_above)
+               if ((vof_face.ge.one/four).and. &
+                   (vof_face.le.three/four)) then
+                if (vof_below.gt.vof_above) then
+                 xcrit=xstenMAC(-3,dir)+ &
+                  (xstenMAC(1,dir)-xstenMAC(-3,dir))*vof_face
+                else
+                 xcrit=xstenMAC(3,dir)- &
+                  (xstenMAC(3,dir)-xstenMAC(-1,dir))*vof_face
+                endif
+                coflow_R_of_Z(j_external)=xcrit
+               endif
+              else
+               print *,"use_vof_height invalid"
+               stop
+              endif
+
+             enddo ! iside
+            endif  ! mask>0
+           enddo
+           enddo ! i,j
+
+          endif ! j=0 in grid.
+
+         else
+          print *,"Z_dir,R_dir option not supported"
+          stop
+         endif
 
         else
-         print *,"Z_dir,R_dir option not supported"
+         print *,"dimension bust"
          stop
-        endif
+        endif 
 
+       else if (coflow_num_cells.eq.0) then
+        ! do nothing
        else
-        print *,"dimension bust"
+        print *,"coflow_num_cells invalid"
         stop
-       endif 
+       endif
 
-      else if (coflow_num_cells.eq.0) then
-       ! do nothing
+      else if (fast_mode.eq.1) then
+       !do nothing
       else
-       print *,"coflow_num_cells invalid"
+       print *,"fast_mode invalid ",fast_mode
        stop
       endif
 

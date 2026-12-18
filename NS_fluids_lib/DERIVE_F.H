@@ -148,6 +148,8 @@ extern "C" {
      void fort_derconductivity(
       int* NS_sumdata_size,
       Real* NS_sumdata,
+      int* ncomp_sum_int_user1, //needed to resolve the macro
+      int* ncomp_sum_int_user2, //nedded to resolve the macro
       int* level,
       int* finest_level,
       int* fortran_im,

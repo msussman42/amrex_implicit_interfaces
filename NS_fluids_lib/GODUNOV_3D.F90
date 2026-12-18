@@ -10467,6 +10467,8 @@ stop
        law_of_the_wall, &
        NS_sumdata_size, &
        NS_sumdata, &
+       ncomp_sum_int_user1, & !needed to resolve the macro
+       ncomp_sum_int_user2, & !needed to resolve the macro
        wall_model_velocity, &
        im_solid_map, &
        level, &
@@ -10496,6 +10498,9 @@ stop
 
       IMPLICIT NONE
 
+      integer, INTENT(in) :: ncomp_sum_int_user1
+      integer, INTENT(in) :: ncomp_sum_int_user2
+      integer :: ncomp_sum_int_user12
       integer, INTENT(in) :: data_dir
       integer, INTENT(in) :: nhistory
       integer, INTENT(in) :: level,finest_level
@@ -10598,6 +10603,9 @@ stop
       integer nhistory_sub
       type(law_of_wall_parm_type) :: law_of_wall_parm
 
+       !needed to resolve the macro
+      ncomp_sum_int_user12=ncomp_sum_int_user1+ncomp_sum_int_user2
+
       if (bfact.lt.1) then
        print *,"bfact too small fort_wallfunction ",bfact
        stop
@@ -10641,6 +10649,7 @@ stop
        print *,"nparts_ghost invalid (2)"
        stop
       endif
+
       if (NS_sumdata_size.ne.IQ_TOTAL_SUM_COMP) then
        print *,"mismatch between NS_sumdata_size and IQ_TOTAL_SUM_COMP"
        stop

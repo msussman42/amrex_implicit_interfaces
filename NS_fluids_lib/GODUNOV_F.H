@@ -357,6 +357,8 @@ extern "C"
     int* law_of_the_wall,
     int* NS_sumdata_size,
     Real* NS_sumdata,
+    int* ncomp_sum_int_user1, //needed to resolve the macro
+    int* ncomp_sum_int_user2, //needed to resolve the macro
     Real* wall_model_velocity,
     int* im_solid_map,
     int* level,

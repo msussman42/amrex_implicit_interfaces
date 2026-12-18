@@ -10839,6 +10839,8 @@ void NavierStokes::getStateCONDUCTIVITY(Vector<Real> max_density) {
    fort_derconductivity(
      &local_sumdata_size,
      NS_sumdata.dataPtr(),
+     &ncomp_sum_int_user1, //needed to resolve the macro
+     &ncomp_sum_int_user2, //needed to resolve the macro
      &level,
      &finest_level,
      &fortran_im,

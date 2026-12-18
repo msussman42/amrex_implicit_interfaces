@@ -1295,6 +1295,8 @@ stop
       subroutine fort_derconductivity( &
        NS_sumdata_size, &
        NS_sumdata, &
+       ncomp_sum_int_user1, & !needed to resolve the macro
+       ncomp_sum_int_user2, & !needed to resolve the macro
        level, &
        finest_level, &
        im_parm, & ! =1..num_materials
@@ -1316,6 +1318,9 @@ stop
 
       IMPLICIT NONE
 
+      integer, INTENT(in) :: ncomp_sum_int_user1 !needed to resolve the macro
+      integer, INTENT(in) :: ncomp_sum_int_user2 !needed to resolve the macro
+      integer :: ncomp_sum_int_user12 !needed to resolve the macro
       integer, INTENT(in) :: NS_sumdata_size
       integer, INTENT(in) :: level
       integer, INTENT(in) :: finest_level
@@ -1378,6 +1383,8 @@ stop
       integer near_interface
       real(amrex_real) nrm(SDIM)
 
+       !needed to resolve the macro
+      ncomp_sum_int_user12=ncomp_sum_int_user1+ncomp_sum_int_user2
       if (NS_sumdata_size.ne.IQ_TOTAL_SUM_COMP) then
        print *,"mismatch between NS_sumdata_size and IQ_TOTAL_SUM_COMP"
        stop
