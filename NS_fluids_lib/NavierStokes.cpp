@@ -8258,6 +8258,9 @@ int NavierStokes::pattern_test(const std::string& source,
 //  NavierStokes::nonlinear_advection
 //  NavierStokes::advance
 //
+//init_FSI_GHOST_MAC_MF_ALL allocates the following:
+//(1) FSI_GHOST_MAC_MF
+//(2) CELL_CONDUCTIVITY_MATERIAL_MF
 void NavierStokes::init_FSI_GHOST_MAC_MF_ALL(
   int renormalize_flag,
   const std::string& caller_string) {
@@ -8589,6 +8592,9 @@ void NavierStokes::init_FSI_GHOST_MAC_MF(int dealloc_history) {
 
     int local_sumdata_size=NS_sumdata.size();
 
+     //fort_wallfunction calls getGhostVel
+     //getGhostVel uses fort_viscconst, fort_viscconst_eddy_wall, visc_coef,
+     //fort_denconst
     fort_wallfunction( 
      &data_dir,
      law_of_the_wall.dataPtr(),
@@ -23567,8 +23573,10 @@ void NavierStokes::volWgtSum(int isweep,int fast_mode) {
    if (fast_mode==0) {
     //do nothing
    } else if (fast_mode==1) {
-    if ((idest<IQ_MAXSTATE_SUM_COMP)||
-        (idest>=2*num_materials+IQ_MAXSTATE_SUM_COMP)) {
+    if (((idest<IQ_MAXSTATE_SUM_COMP)||
+         (idest>=2*num_materials+IQ_MAXSTATE_SUM_COMP))&&
+        ((idest<IQ_MINSTATE_SUM_COMP)||
+	 (idest>=2*num_materials+IQ_MINSTATE_SUM_COMP))) {
      ok_to_process=0;
     }
    } else
@@ -23634,8 +23642,10 @@ void NavierStokes::volWgtSum(int isweep,int fast_mode) {
   if (fast_mode==0) {
    //do nothing
   } else if (fast_mode==1) {
-   if ((idest<IQ_MAXSTATE_SUM_COMP)||
-       (idest>=2*num_materials+IQ_MAXSTATE_SUM_COMP)) {
+   if (((idest<IQ_MAXSTATE_SUM_COMP)||
+        (idest>=2*num_materials+IQ_MAXSTATE_SUM_COMP))&&
+       ((idest<IQ_MINSTATE_SUM_COMP)||
+        (idest>=2*num_materials+IQ_MINSTATE_SUM_COMP))) {
     ok_to_process=0;
    }
   } else
@@ -26844,6 +26854,7 @@ NavierStokes::volWgtSumALL(
  } else
   amrex::Error("local_caller_string invalid 21614");
 
+  //declared in: NavierStokes2.cpp
  allocate_levelset_ALL(2,LEVELPC_MF);
 
  if (ENUM_NUM_TENSOR_TYPE_BASE==2*AMREX_SPACEDIM) {
@@ -26868,6 +26879,9 @@ NavierStokes::volWgtSumALL(
  int isweep_num=2;
 
  if (fast_mode==0) {
+  //init_FSI_GHOST_MAC_MF_ALL must be called prior to volWgtSumALL if 
+  //fast_mode==0.
+  //(init_FSI_GHOST_MAC_MF_ALL calls volWgtSumALL with fast_mode=1)
   //make_physics_varsALL calls "init_gradu_tensor_and_material_visc_ALL"
   //localMF[CELL_VISC_MATERIAL_MF] is deleted in ::Geometry_cleanup()
   //localMF[CELL_VISC_MATERIAL_LF_MF] is deleted in ::Geometry_cleanup()
@@ -27334,6 +27348,8 @@ NavierStokes::prepare_post_process(const std::string& caller_string) {
  build_masksemALL();
 
  int filler_renormalize_flag=RENORMALIZE_ONLY;
+  //this must be called in preparation for call to
+  //make_physics_varsALL below.
  init_FSI_GHOST_MAC_MF_ALL(filler_renormalize_flag,local_caller_string);
 
  for (int ilev=finest_level;ilev>=level;ilev--) {

@@ -2337,6 +2337,7 @@ NavierStokes::sum_integrated_quantities (
 
  } // ilev=level..finest_level
 
+  //init_FSI_GHOST_MAC_MF_ALL must be called prior to volWgtSumALL(fast_mode=0)
  int renormalize_flag=RENORMALIZE_ONLY;
  init_FSI_GHOST_MAC_MF_ALL(renormalize_flag,local_caller_string);
 

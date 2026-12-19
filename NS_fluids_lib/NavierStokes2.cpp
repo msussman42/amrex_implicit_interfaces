@@ -5199,6 +5199,7 @@ void NavierStokes::init_gradu_tensor_and_material_visc_ALL(
 //  NavierStokes::do_the_advance
 //  NavierStokes::nucleation_code_segment
 //
+// init_FSI_GHOST_MAC_MF_ALL must be called prior to this routine.
 void NavierStokes::make_physics_varsALL(int project_option,
         const std::string& caller_string) {
 

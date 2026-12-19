@@ -3002,7 +3002,7 @@ end subroutine dynamic_contact_angle
        if (density_fluid.gt.zero) then
         ! do nothing
        else
-        print *,"density_fluid invalid"
+        print *,"density_fluid invalid ",density_fluid
         stop
        endif
 
@@ -3276,7 +3276,7 @@ end subroutine dynamic_contact_angle
            endif
           enddo ! dir=1..sdim
          else
-          print *,"fort_denconst invalid"
+          print *,"fort_denconst invalid ",fort_denconst
           stop
          endif
          if (DEBUG_DYNAMIC_CONTACT_ANGLE.eq.1) then

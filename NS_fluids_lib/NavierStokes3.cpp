@@ -1214,7 +1214,8 @@ void NavierStokes::sub_nonlinear_advection(const std::string& caller_string,
 
   if (read_from_CAD()==1) {
 
-    //init_FSI_GHOST_MAC_MF_ALL is declared in NavierStokes.cpp
+   //init_FSI_GHOST_MAC_MF_ALL is declared in NavierStokes.cpp
+   //init_FSI_GHOST_MAC_MF_ALL must be called prior to volWgtSumALL(fast_mode=0)
    renormalize_flag=RENORMALIZE_ONLY;
    init_FSI_GHOST_MAC_MF_ALL(renormalize_flag,local_caller_string);
 
@@ -3512,6 +3513,8 @@ void NavierStokes::no_mass_transfer_code_segment(
 
 } // end subroutine no_mass_transfer_code_segment
 
+//init_FSI_GHOST_MAC_MF_ALL is called prior to this routine in 
+//NavierStokes::do_the_advance
 void NavierStokes::nucleation_code_segment(
   const std::string& caller_string,
   int& color_count,
@@ -4211,6 +4214,7 @@ void NavierStokes::do_the_advance(Real timeSEM,Real dtSEM,
      // initialize "GNBC" velocity.
      // in: NavierStokes::do_the_advance (prior to viscous force step, and
      //  after reinitialization)
+     // init_FSI_GHOST_MAC_MF_ALL must be called prior to make_physics_varsALL
     renormalize_flag=RENORMALIZE_ONLY;
     init_FSI_GHOST_MAC_MF_ALL(
       renormalize_flag,

@@ -7567,7 +7567,7 @@ END SUBROUTINE SIMP
       else if (isweep.eq.1) then
        max_level_adapt=1
       else
-       print *,"isweep invalid"
+       print *,"isweep invalid ",isweep
        stop
       endif
       
@@ -8245,6 +8245,18 @@ END SUBROUTINE SIMP
           isrc=isrc+1
 
           if (local_result(idest).lt.den(D_DECL(i,j,k),isrc)) then
+           local_result(idest)=den(D_DECL(i,j,k),isrc)
+          endif
+
+          idest=IQ_MINSTATE_SUM_COMP+2*(im-1)+1
+          isrc=num_state_material*(im-1)+1
+          if (local_result(idest).gt.den(D_DECL(i,j,k),isrc)) then
+           local_result(idest)=den(D_DECL(i,j,k),isrc)
+          endif
+          idest=idest+1
+          isrc=isrc+1
+
+          if (local_result(idest).gt.den(D_DECL(i,j,k),isrc)) then
            local_result(idest)=den(D_DECL(i,j,k),isrc)
           endif
 
