@@ -27122,6 +27122,39 @@ NavierStokes::volWgtSumALL(
  } else
   amrex::Error("fast_mode invalid");
 
+ for (int im=0;im<num_materials;im++) {
+
+  Real min_den=NS_sumdata[2*im+IQ_MINSTATE_SUM_COMP];
+  Real max_den=NS_sumdata[2*im+IQ_MAXSTATE_SUM_COMP];
+  if ((min_den>0.0)&&(min_den<=max_den)) {
+   // do nothing
+  } else
+   amrex::Error("min_den or max_den corrupt");
+
+  Real min_temp=NS_sumdata[2*im+IQ_MINSTATE_SUM_COMP+1];
+  Real max_temp=NS_sumdata[2*im+IQ_MAXSTATE_SUM_COMP+1];
+  if ((min_temp>0.0)&&(min_temp<=max_temp)) {
+   // do nothing
+  } else
+   amrex::Error("min_temp or max_temp corrupt");
+
+ } //for (int im=0;im<num_materials;im++)
+
+ if (verbose>0) {
+  if (ParallelDescriptor::IOProcessor()) {
+   for (int im=0;im<num_materials;im++) {
+    std::cout << "fast_mode= " << fast_mode << " MAT="<<im<<" min den=" <<
+      NS_sumdata[2*im+IQ_MINSTATE_SUM_COMP] << '\n';
+    std::cout << "fast_mode= " << fast_mode << " MAT="<<im<<" min temp=" <<
+      NS_sumdata[2*im+IQ_MINSTATE_SUM_COMP+1] << '\n';
+    std::cout << "fast_mode= " << fast_mode << " MAT="<<im<<" max den=" <<
+      NS_sumdata[2*im+IQ_MAXSTATE_SUM_COMP] << '\n';
+    std::cout << "fast_mode= " << fast_mode << " MAT="<<im<<" max temp=" <<
+      NS_sumdata[2*im+IQ_MAXSTATE_SUM_COMP+1] << '\n';
+   }
+  }
+ }
+
 }  // end subroutine volWgtSumALL
 
 void
