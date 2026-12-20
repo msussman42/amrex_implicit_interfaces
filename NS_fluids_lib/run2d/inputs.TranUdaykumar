@@ -229,6 +229,7 @@ ns.stiffCP= 4.1855e+7  477.0e+4 134.0e+4 134.0e+4  # erg/(g K)
 ns.stiffCV= 4.1855e+7  477.0e+4 134.0e+4 134.0e+4  # erg/(g K)
 ns.stiffGAMMA=1.4 1.16 1.43 1.4
 ns.stiff_sound_speed=3.0e+10 4.570e+5 4.030e+5 3.0e+10
+ns.mie_gruneisen_s=0.0 1.49 1.49
 ns.elastic_viscosity=0.0 77.3e+10 124.0e+10 # 1GPASCAL=1e+10 CGS
 #ns.elastic_time=0.0 0.0 1.0e+31 0.0 #BIOFILM INELASTIC BALL
 #ns.elastic_time=0.0 0.0 1.0e+31 1.0e+31 #BIOFILM ELASTIC BALL

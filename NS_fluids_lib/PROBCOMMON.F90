@@ -260,6 +260,7 @@ implicit none
 ! adapt_whole_material added October 9, 2025
 ! fort_material_conservation_form passed as parameter now, June 7, 2026
 ! fort_angular_velocity_vector_dot, Nov 12, 2026
+! fort_mie_gruneisen_s added December 20, 2026
 
       integer, PARAMETER :: MAX_NUM_MATERIALS=10
       !num_interfaces=( (num_materials-1)*(num_materials-1)+num_materials-1 )/2

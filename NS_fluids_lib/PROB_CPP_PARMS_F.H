@@ -134,6 +134,7 @@ namespace amrex{
        Real* stiffCV,
        Real* stiffGAMMA,
        Real* stiff_sound_speed,
+       Real* mie_gruneisen_s,
        Real* ref_plastic_strain,
        Real* ref_plastic_strain_dot,
        Real* Johnson_Cook_C,

@@ -885,6 +885,7 @@ Vector<Real> NavierStokes::stiffCP;  // def=4.1855E+7
 Vector<Real> NavierStokes::stiffCV;  // def=4.1855E+7
 Vector<Real> NavierStokes::stiffGAMMA; // def=1.4
 Vector<Real> NavierStokes::stiff_sound_speed; // def=3.0e+10 cm/s
+Vector<Real> NavierStokes::mie_gruneisen_s; // def=1.49 cm/s
      //steel:base yield=1.5
      //      C=.003
      //      ref_plastic_strain=0.001
@@ -1574,6 +1575,7 @@ void fortran_parameters() {
  Vector<Real> stiffCVtemp(NavierStokes::num_materials);
  Vector<Real> stiffGAMMAtemp(NavierStokes::num_materials);
  Vector<Real> stiff_sound_speedtemp(NavierStokes::num_materials);
+ Vector<Real> mie_gruneisen_s_temp(NavierStokes::num_materials);
 
  Vector<Real> ref_plastic_straintemp(NavierStokes::num_materials);
  Vector<Real> ref_plastic_strain_dottemp(NavierStokes::num_materials);
@@ -1694,6 +1696,7 @@ void fortran_parameters() {
   stiffCVtemp[im]=4.1855e+7;
   stiffGAMMAtemp[im]=1.4;
   stiff_sound_speedtemp[im]=3.0e+10;
+  mie_gruneisen_s_temp[im]=1.49;
 
   ref_plastic_straintemp[im]=0.001;
   ref_plastic_strain_dottemp[im]=1.0;
@@ -1780,6 +1783,8 @@ void fortran_parameters() {
 
  pp.queryAdd("stiffGAMMA",stiffGAMMAtemp,NavierStokes::num_materials);
  pp.queryAdd("stiff_sound_speed",stiff_sound_speedtemp,
+    NavierStokes::num_materials);
+ pp.queryAdd("mie_gruneisen_s",mie_gruneisen_s_temp,
     NavierStokes::num_materials);
 
  pp.queryAdd("ref_plastic_strain",ref_plastic_straintemp,
@@ -2291,6 +2296,7 @@ void fortran_parameters() {
   stiffCVtemp.dataPtr(),
   stiffGAMMAtemp.dataPtr(),
   stiff_sound_speedtemp.dataPtr(),
+  mie_gruneisen_s_temp.dataPtr(),
   ref_plastic_straintemp.dataPtr(),
   ref_plastic_strain_dottemp.dataPtr(),
   Johnson_Cook_Ctemp.dataPtr(),
@@ -3941,6 +3947,7 @@ NavierStokes::read_params ()
     stiffCV.resize(num_materials);
     stiffGAMMA.resize(num_materials);
     stiff_sound_speed.resize(num_materials);
+    mie_gruneisen_s.resize(num_materials);
 
     ref_plastic_strain.resize(num_materials);
     ref_plastic_strain_dot.resize(num_materials);
@@ -4289,6 +4296,7 @@ NavierStokes::read_params ()
      stiffCV[i]=4.1855e+7;
      stiffGAMMA[i]=1.4;
      stiff_sound_speed[i]=3.0e+10;
+     mie_gruneisen_s[i]=1.49;
 
      ref_plastic_strain[i]=0.001;
      ref_plastic_strain_dot[i]=1.0;
@@ -4319,6 +4327,7 @@ NavierStokes::read_params ()
     pp.queryAdd("stiffCV",stiffCV,num_materials);
     pp.queryAdd("stiffGAMMA",stiffGAMMA,num_materials);
     pp.queryAdd("stiff_sound_speed",stiff_sound_speed,num_materials);
+    pp.queryAdd("mie_gruneisen_s",mie_gruneisen_s,num_materials);
 
     pp.queryAdd("ref_plastic_strain",ref_plastic_strain,num_materials);
     pp.queryAdd("ref_plastic_strain_dot",ref_plastic_strain_dot,num_materials);
@@ -6226,6 +6235,8 @@ NavierStokes::read_params ()
       std::cout << "stiffGAMMA i=" << i << " " << stiffGAMMA[i] << '\n';
       std::cout << "stiff_sound_speed i=" << i << " " << 
         stiff_sound_speed[i] << '\n';
+      std::cout << "mie_gruneisen_s i=" << i << " " << 
+        mie_gruneisen_s[i] << '\n';
 
       std::cout << "ref_plastic_strain i=" << i << " " << 
         ref_plastic_strain[i] << '\n';

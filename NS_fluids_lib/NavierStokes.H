@@ -2339,6 +2339,7 @@ protected:
     static Vector<Real> stiffCV; // def=4.1855E+7
     static Vector<Real> stiffGAMMA;
     static Vector<Real> stiff_sound_speed;
+    static Vector<Real> mie_gruneisen_s;
 
      //steel:base yield=1.5
      //      C=.003

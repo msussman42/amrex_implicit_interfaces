@@ -713,6 +713,7 @@ stop
         ccstiffCV, &
         ccstiffGAMMA, &
         ccstiff_sound_speed, &
+        ccmie_gruneisen_s, &
         ccref_plastic_strain, &
         ccref_plastic_strain_dot, &
         ccJohnson_Cook_C, &
@@ -890,6 +891,7 @@ stop
       real(amrex_real), INTENT(in) :: ccstiffCV(ccnum_materials)
       real(amrex_real), INTENT(in) :: ccstiffGAMMA(ccnum_materials)
       real(amrex_real), INTENT(in) :: ccstiff_sound_speed(ccnum_materials)
+      real(amrex_real), INTENT(in) :: ccmie_gruneisen_s(ccnum_materials)
       real(amrex_real), INTENT(in) :: ccref_plastic_strain(ccnum_materials)
       real(amrex_real), INTENT(in) :: ccref_plastic_strain_dot(ccnum_materials)
       real(amrex_real), INTENT(in) :: ccJohnson_Cook_C(ccnum_materials)
@@ -1987,6 +1989,7 @@ stop
        fort_stiffCV(im)=ccstiffCV(im)
        fort_stiffGAMMA(im)=ccstiffGAMMA(im)
        fort_stiff_sound_speed(im)=ccstiff_sound_speed(im)
+       fort_mie_gruneisen_s(im)=ccmie_gruneisen_s(im)
        fort_ref_plastic_strain(im)=ccref_plastic_strain(im)
        fort_ref_plastic_strain_dot(im)=ccref_plastic_strain_dot(im)
        fort_Johnson_Cook_C(im)=ccJohnson_Cook_C(im)
@@ -2218,6 +2221,7 @@ stop
         print *,"im,stiffCV ",im,fort_stiffCV(im)
         print *,"im,stiffGAMMA ",im,fort_stiffGAMMA(im)
         print *,"im,stiff_sound_speed ",im,fort_stiff_sound_speed(im)
+        print *,"im,mie_gruneisen_s ",im,fort_mie_gruneisen_s(im)
         print *,"im,ref_plastic_strain ",im,fort_ref_plastic_strain(im)
         print *,"im,ref_plastic_strain_dot ",im,fort_ref_plastic_strain_dot(im)
         print *,"im,Johnson_Cook_C ",im,fort_Johnson_Cook_C(im)

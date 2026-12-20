@@ -20900,7 +20900,15 @@ end subroutine print_visual_descriptor
        print *,"Gamma0 or c0 invalid:",Gamma0,c0
        stop
       endif
-      s=1.49d0
+      s=fort_mie_gruneisen_s(im)
+
+      if ((s.ge.1.2d0).and.(s.le.1.9d0)) then
+       !do nothing
+      else
+       print *,"s invalid ",s
+       stop
+      endif
+
       mu=one-rho0/rho
        !V0-V=1/rho0-1/rho=mu/rho0
        !V0-s(V0-V)=(1/rho0)(1-s mu)
@@ -21037,7 +21045,15 @@ end subroutine print_visual_descriptor
        print *,"Gamma0 or c0 invalid:",Gamma0,c0
        stop
       endif
-      s=1.49d0
+      s=fort_mie_gruneisen_s(im)
+
+      if ((s.ge.1.2d0).and.(s.le.1.9d0)) then
+       !do nothing
+      else
+       print *,"s invalid ",s
+       stop
+      endif
+
       mu=one-rho0/rho
 
       call EOS_Mie_Gruneison(rho,internal_energy,pressure,im)
