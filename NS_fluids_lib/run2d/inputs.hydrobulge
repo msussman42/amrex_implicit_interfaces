@@ -253,7 +253,6 @@ ns.heatviscconst=0.0 0.0 38.0e+5 0.0
 ns.include_viscous_heating=0
 # liquid,jwl,aluminum side walls,air
 ns.denconst=1.0 1.765 2.7 0.00177
-ns.density_floor=0.001 0.001 2.69 0.001
 ns.xblob=0.0
 ns.yblob=0.0
 ns.zblob=0.0

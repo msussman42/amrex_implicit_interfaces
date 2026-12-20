@@ -1808,6 +1808,47 @@ void fortran_parameters() {
   cavdenconst_temp[im]=0.0;
   den_ceiling_temp[im]=1.0e+20;
   den_floor_temp[im]=0.0;
+
+  if (NavierStokes::material_type[im]==35) { //EOS_wardlaw_tillotson
+   den_floor_temp[im]=0.001;
+  } else if ((NavierStokes::material_type[im]>=0)&&
+             (NavierStokes::material_type[im]<=999)) {
+   //do nothing
+  } else
+   amrex::Error("NavierStokes::material_type invalid"); 
+
+  if (NavierStokes::material_type[im]==36) { //mie gruneisen
+   Real p0=1.0e+6;
+   Real d0=denconst_temp[im];
+   Real c0=stiff_sound_speedtemp[im];
+   Real s=mie_gruneisen_s_temp[im];
+   Real Gamma0=stiffGAMMAtemp[im];
+   if ((s>1.0)&&(c0>0.0)&&(d0>0.0)&&(Gamma0>0.0)) {
+    Real d_floor=-p0/(c0*c0)+d0;
+    if (d_floor>0.0) {
+     den_floor_temp[im]=d_floor;
+    } else
+     amrex::Error("d_floor too small");
+    double mu_cutoff=0.75/(s-1.0); 
+    double eta_cutoff=mu_cutoff+1.0;
+    double d_ceiling=eta_cutoff*d0;
+    mu_cutoff=0.75/(0.5*Gamma0);
+    eta_cutoff=mu_cutoff+1.0;
+    double d_ceiling2=eta_cutoff*d0;
+    if (d_ceiling>d_ceiling2) {
+     d_ceiling=d_ceiling2;
+    }
+    if (d_ceiling>d0) {
+     den_ceiling_temp[im]=d_ceiling;
+    } else
+     amrex::Error("d_ceiling too small");
+   } else
+    amrex::Error("parameter bust material_type==36");
+  } else if ((NavierStokes::material_type[im]>=0)&&
+             (NavierStokes::material_type[im]<=999)) {
+   //do nothing
+  } else
+   amrex::Error("NavierStokes::material_type invalid"); 
  }
  pp.queryAdd("cavitation_vapor_density",cavdenconst_temp,
      NavierStokes::num_materials);
@@ -4228,48 +4269,16 @@ NavierStokes::read_params ()
     molar_mass.resize(num_materials);
 
      // in: read_params
-
-    density_floor.resize(num_materials);
-    for (int i=0;i<num_materials;i++) {
-     density_floor[i]=0.0;
-    }
-    pp.queryAdd("density_floor",density_floor,num_materials);
-
-    density_ceiling.resize(num_materials);
-    for (int i=0;i<num_materials;i++) {
-     density_ceiling[i]=1.0e+20;
-    }
-
-    pp.queryAdd("density_ceiling",density_ceiling,num_materials);
-
     denconst.resize(num_materials);
     pp.getarr("denconst",denconst,0,num_materials);
+
+    density_floor.resize(num_materials);
+    density_ceiling.resize(num_materials);
 
     denconst_interface_min.resize(num_interfaces);
     density_ratio_relaxation_factor.resize(num_interfaces);
 
     pp.getarr("viscconst",viscconst,0,num_materials);
-
-    for (int i=0;i<num_materials;i++) {
-
-     if (density_ceiling[i]<=0.0) {
-      amrex::Error("density_ceiling[i]<=0.0");
-     } else if (density_ceiling[i]<=denconst[i]) {
-      amrex::Error("density_ceiling[i]<=denconst[i]");
-     }
-
-     if (density_floor[i]<0.0) {
-      amrex::Error("density_floor[i]<0.0");
-     } else if (density_floor[i]==0.0) {
-      // do nothing
-     } else if (density_floor[i]>=denconst[i]) {
-      std::cout << "i= " << i << '\n';
-      std::cout << "density_floor= " << density_floor[i]  << '\n';
-      std::cout << "denconst= " << denconst[i]  << '\n';
-      amrex::Error("density_floor[i]>=denconst[i]");
-     }
-
-    } // i=0..num_materials-1
 
     for (int i=0;i<num_materials;i++) {
      molar_mass[i]=1.0;
@@ -4339,6 +4348,76 @@ NavierStokes::read_params ()
     pp.queryAdd("yield_n",yield_n,num_materials);
     pp.queryAdd("yield_alpha",yield_alpha,num_materials);
     pp.queryAdd("yield_temperature",yield_temperature,num_materials);
+
+    for (int i=0;i<num_materials;i++) {
+     density_floor[i]=0.0;
+     density_ceiling[i]=1.0e+20;
+
+     if (NavierStokes::material_type[i]==35) { //EOS_wardlaw_tillotson
+      density_floor[i]=0.001;
+     } else if ((NavierStokes::material_type[i]>=0)&&
+                (NavierStokes::material_type[i]<=999)) {
+      //do nothing
+     } else
+      amrex::Error("NavierStokes::material_type invalid"); 
+
+     if (material_type[i]==36) { //mie gruneisen
+      Real p0=1.0e+6;
+      Real d0=denconst[i];
+      Real c0=stiff_sound_speed[i];
+      Real s=mie_gruneisen_s[i];
+      Real Gamma0=stiffGAMMA[i];
+      if ((s>1.0)&&(c0>0.0)&&(d0>0.0)) {
+       Real d_floor=-p0/(c0*c0)+d0;
+       if (d_floor>0.0) {
+        density_floor[i]=d_floor;
+       } else
+        amrex::Error("d_floor too small");
+       double mu_cutoff=0.75/(s-1.0); 
+       double eta_cutoff=mu_cutoff+1.0;
+       double d_ceiling=eta_cutoff*d0;
+       mu_cutoff=0.75/(0.5*Gamma0);
+       eta_cutoff=mu_cutoff+1.0;
+       double d_ceiling2=eta_cutoff*d0;
+       if (d_ceiling>d_ceiling2) {
+        d_ceiling=d_ceiling2;
+       }
+       if (d_ceiling>d0) {
+        density_ceiling[i]=d_ceiling;
+       } else
+        amrex::Error("d_ceiling too small");
+      } else
+       amrex::Error("parameter bust material_type==36");
+     } else if ((material_type[i]>=0)&&
+                (material_type[i]<=999)) {
+      //do nothing
+     } else
+      amrex::Error("material_type invalid"); 
+    } // for (int i=0;i<num_materials;i++) 
+
+    pp.queryAdd("density_floor",density_floor,num_materials);
+    pp.queryAdd("density_ceiling",density_ceiling,num_materials);
+
+    for (int i=0;i<num_materials;i++) {
+
+     if (density_ceiling[i]<=0.0) {
+      amrex::Error("density_ceiling[i]<=0.0");
+     } else if (density_ceiling[i]<=denconst[i]) {
+      amrex::Error("density_ceiling[i]<=denconst[i]");
+     }
+
+     if (density_floor[i]<0.0) {
+      amrex::Error("density_floor[i]<0.0");
+     } else if (density_floor[i]==0.0) {
+      // do nothing
+     } else if (density_floor[i]>=denconst[i]) {
+      std::cout << "i= " << i << '\n';
+      std::cout << "density_floor= " << density_floor[i]  << '\n';
+      std::cout << "denconst= " << denconst[i]  << '\n';
+      amrex::Error("density_floor[i]>=denconst[i]");
+     }
+
+    } // i=0..num_materials-1
 
     angular_velocity_vector.resize(3);
     angular_velocity_vector[0]=0.0;

@@ -466,6 +466,10 @@ public:
 
     static Vector<Real> grid_stretching_parameter;
 
+    static Vector<Real> denconst;
+    static Vector<Real> stiff_sound_speed;
+    static Vector<Real> mie_gruneisen_s;
+
 protected:
 
     void SDC_setup_step();
@@ -2320,7 +2324,6 @@ protected:
     static Vector<Real> density_floor;  // def=0.0
     static Vector<Real> density_ceiling;  // def=1.0e+20
     static Vector<Real> molar_mass;  // def=1
-    static Vector<Real> denconst;
      // if stokes_flow==1, do not include u dot grad u term.
     static int stokes_flow;  // def=0
      // if cancel_advection==1, do not include u dot grad S terms for any
@@ -2338,8 +2341,6 @@ protected:
     static Vector<Real> stiffCP; // def=4.1855E+7
     static Vector<Real> stiffCV; // def=4.1855E+7
     static Vector<Real> stiffGAMMA;
-    static Vector<Real> stiff_sound_speed;
-    static Vector<Real> mie_gruneisen_s;
 
      //steel:base yield=1.5
      //      C=.003

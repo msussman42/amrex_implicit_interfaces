@@ -20856,16 +20856,30 @@ end subroutine print_visual_descriptor
       end subroutine TEMPERATURE_wardlaw_tillotson
 
        !material type=36
-      subroutine EOS_Mie_Gruneison(rho,internal_energy,pressure,im)
+      subroutine EOS_Mie_Gruneison_general(rho,internal_energy, &
+        pressure,soundsqr,im)
       use probcommon_module
       IMPLICIT NONE
 
       integer, intent(in) :: im
       real(amrex_real), intent(in) :: rho,internal_energy
       real(amrex_real), intent(out) :: pressure
-      real(amrex_real) :: rho0,T0,e0,mu,p0_factor
+      real(amrex_real), intent(out) :: soundsqr
+      real(amrex_real) :: rho0,T0,e0,p0_factor
       real(amrex_real) :: V0,V,Gamma0,c0,s
-
+      real(amrex_real) :: eta
+      real(amrex_real) :: mu
+      real(amrex_real) :: rho0_c0_sq
+      real(amrex_real) :: denom
+      real(amrex_real) :: denom_sq
+      real(amrex_real) :: denom_cu
+      real(amrex_real) :: P_H
+      real(amrex_real) :: dPH_dmu
+      real(amrex_real) :: P
+      real(amrex_real) :: dP_drho_e
+      real(amrex_real) :: dP_de_rho
+      real(amrex_real) :: c_sq
+ 
       rho0=fort_denconst(im)
       T0=fort_tempconst(im)
 
@@ -20909,37 +20923,34 @@ end subroutine print_visual_descriptor
        stop
       endif
 
-      mu=one-rho0/rho
-       !V0-V=1/rho0-1/rho=mu/rho0
-       !V0-s(V0-V)=(1/rho0)(1-s mu)
-       !p=c^2 rho0(mu/(1-s mu)^2)+
-       !  gamma0 rho0 *
-       !  (e-(1/2)c^2(mu/(1-s mu))^2)=
-       !  rho0 (c^2 mu(1-gamma0 mu/2)/(1-s mu)^2)+gamma0 rho0 e
+      eta=rho/rho0
+      mu=eta-1.0d0
+      rho0_c0_sq=rho0*c0*c0
 
       p0_factor=1.0D+6/(Gamma0*rho0*e0)
 
-      if (mu.ge.zero) then !rho>=rho0
+      if (mu.gt.zero) then !rho>=rho0
 
-       if ((mu.ge.zero).and.(mu.lt.one)) then
-        !do nothing
-       else
-        print *,"mu invalid: ",mu
+       denom=1.0d0-(s-1.0d0)*mu
+       if (denom.le.1.0D-12) then
+        print *,"Compression exceeds Hugoniot asymptotic limit."
         stop
        endif
-
-       pressure=rho0*(c0**2)*mu*(one-half*Gamma0*mu)/((one-s*mu)**2)+ &
-        Gamma0*rho0*internal_energy*p0_factor
+       denom_sq=denom*denom
+       denom_cu=denom_sq*denom
+        !mu=xi/(1-xi)
+        !1+mu=1/(1-xi)
+        !denom=(1-s xi)/(1-xi)
+        !P_H=rho0 c0^2 xi/(1-s xi)^2
+       P_H=(rho0_c0_sq*mu*(1.0d0+mu))/denom_sq
+       dPH_dmu=rho0_c0_sq * (1.0d0 + (s + 1.0d0) * mu) / denom_cu
+       P=P_H * (1.0d0 - 0.5d0 * Gamma0 * mu) + &
+         rho0 * Gamma0 * internal_energy*p0_factor
+       pressure=P
 
        if (pressure.gt.P_cav_mie_gruneisen) then
         !do nothing
        else if (pressure.le.P_cav_mie_gruneisen) then
-
-        pressure=P_cav_mie_gruneisen
-
-        if (pressure.gt.zero) then
-         !do nothing
-        else if (pressure.le.zero) then
 
          print *,"pressure invalid(a): ",pressure
          print *,"c0=",c0
@@ -20950,18 +20961,24 @@ end subroutine print_visual_descriptor
          print *,"internal_energy=",internal_energy
          print *,"p0_factor=",p0_factor
          stop
-        else
-         print *,"pressure corrupt: ",pressure
-         stop
-        endif
 
        else
         print *,"pressure corrupt: ",pressure
         stop
        endif
 
-      else if (mu.lt.zero) then !rho<rho0
-       pressure=(c0**2)*(rho-rho0)+Gamma0*rho0*internal_energy*p0_factor
+       dP_drho_e = (dPH_dmu * (1.0d0 - 0.5d0 * Gamma0 * mu) -  &
+                    0.5d0 * Gamma0 * P_H) / rho0
+       dP_de_rho = rho0 * Gamma0 * p0_factor;
+
+       c_sq = dP_drho_e + (P / (rho * rho)) * dP_de_rho
+
+      else if (mu.le.zero) then !rho<rho0
+
+        ! rho0 c0^2 mu= rho0 c0^2 (rho/rho0 -1)=c0^2 (rho-rho0)
+       P = rho0_c0_sq * mu + rho0 * Gamma0 * internal_energy*p0_factor;
+       pressure=P
+
        if (pressure.gt.P_cav_mie_gruneisen) then
         !do nothing
        else if (pressure.le.P_cav_mie_gruneisen) then
@@ -20989,102 +21006,51 @@ end subroutine print_visual_descriptor
         print *,"pressure corrupt: ",pressure
         stop
        endif
+
+       dP_drho_e = c0 * c0;
+       dP_de_rho = rho0 * Gamma0 * p0_factor;
+
+       c_sq = dP_drho_e + (P / (rho * rho)) * dP_de_rho;
+
       else
        print *,"mu invalid: ",mu
        stop
       endif 
-              
+      soundsqr=c_sq
+
+      return
+      end subroutine EOS_Mie_Gruneison_general
+
+       !material type=36
+      subroutine EOS_Mie_Gruneison(rho,internal_energy, &
+        pressure,im)
+      use probcommon_module
+      IMPLICIT NONE
+
+      integer, intent(in) :: im
+      real(amrex_real), intent(in) :: rho,internal_energy
+      real(amrex_real), intent(out) :: pressure
+      real(amrex_real) :: soundsqr
+
+      call EOS_Mie_Gruneison_general(rho,internal_energy, &
+        pressure,soundsqr,im)
+
       return
       end subroutine EOS_Mie_Gruneison
 
 ! c^2 = dp/drho + p dp/de / rho^2
-      subroutine SOUNDSQR_Mie_Gruneison(rho,internal_energy,soundsqr,im)
+      subroutine SOUNDSQR_Mie_Gruneison(rho,internal_energy, &
+          soundsqr,im)
       use probcommon_module
       IMPLICIT NONE
 
       integer, intent(in) :: im
       real(amrex_real), intent(in) :: rho,internal_energy
       real(amrex_real), intent(out) :: soundsqr
-      real(amrex_real) :: rho0,T0,e0,mu,pressure,p0_factor
-      real(amrex_real) :: dmu,dpdrho,dpde
-      real(amrex_real) :: w,dtop_bottom,dbottom_top,dpdmu
-      real(amrex_real) :: V0,V,Gamma0,c0,s
+      real(amrex_real) :: pressure
 
-      rho0=fort_denconst(im)
-      T0=fort_tempconst(im)
-
-      call INTERNAL_Mie_Gruneison(rho0,T0,e0,im)
-
-      if ((rho0.gt.zero).and. &
-          (rho.gt.zero).and. &
-          (T0.ge.zero).and. &
-          (internal_energy.ge.zero).and. &
-          (e0.ge.zero).and. &
-          (im.ge.1).and. &
-          (im.le.num_materials)) then
-       !do nothing
-      else
-       print *,"soundsqr_Mie_Gruneison invalid parms"
-       print *,"rho0=",rho0
-       print *,"rho=",rho
-       print *,"T0=",T0
-       print *,"internal_energy=",internal_energy
-       print *,"e0=",e0
-       print *,"im=",im
-       stop
-      endif
-
-      V0=one/rho0
-      V=one/rho
-      Gamma0=fort_stiffGAMMA(im)
-      c0=fort_stiff_sound_speed(im)
-
-      if ((Gamma0.ge.one).and.(Gamma0.le.2.0d0).and.(c0.gt.zero)) then
-       !do nothing
-      else
-       print *,"Gamma0 or c0 invalid:",Gamma0,c0
-       stop
-      endif
-      s=fort_mie_gruneisen_s(im)
-
-      if ((s.ge.1.2d0).and.(s.le.1.9d0)) then
-       !do nothing
-      else
-       print *,"s invalid ",s
-       stop
-      endif
-
-      mu=one-rho0/rho
-
-      call EOS_Mie_Gruneison(rho,internal_energy,pressure,im)
-      p0_factor=1.0D+6/(Gamma0*rho0*e0)
-
-      dmu=rho0/(rho**2)
-      w=one-s*mu
-      dtop_bottom=rho0*(c0**2)*(w**2)*(one-Gamma0*mu)
-      dbottom_top=rho0*(c0**2)*mu*(one-Gamma0*half*mu)*two*(-s)*w
-      dpdmu=(dtop_bottom-dbottom_top)/(w**4)
-      dpdrho=dpdmu*dmu
-      dpde=Gamma0*rho0*p0_factor
-      if (mu.ge.zero) then
-       !do nothing
-      else if (mu.lt.zero) then
-       dpdrho=c0**2
-      else
-       print *,"mu invalid: ",mu
-       stop
-      endif 
-
-      soundsqr=dpdrho+pressure*dpde/(rho**2)
-
-      if (soundsqr.lt.c0**2) then
-       soundsqr=c0**2
-      else if (soundsqr.ge.c0**2) then
-       !do nothing
-      else
-       print *,"soundsqr invalid: ",soundsqr
-       stop
-      endif
+      call EOS_Mie_Gruneison_general(rho,internal_energy, &
+        pressure,soundsqr,im)
 
       if (soundsqr.gt.zero) then
        !do nothing
