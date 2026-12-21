@@ -7210,6 +7210,7 @@ end subroutine print_visual_descriptor
 
         if (lodata(dir2).gt.lo(dir2)-ngrow) then
          print *,"checkbound_array:lo mismatch put breakpoint here3"
+         print *,"break GLOBALUTIL.F90:7213"
          print *,"datalo,datahi ",lodata(dir2),hidata(dir2)
          print *,"lo,hi,ngrow ",lo(dir2),hi(dir2),ngrow
          print *,"dataxlo ",lodata(dir2)
@@ -7219,7 +7220,7 @@ end subroutine print_visual_descriptor
          stop
         endif
         if (hidata(dir2).lt.hi(dir2)+ngrow+box_type(dir2)) then
-         print *,"hi mismatch put breakpoint here4 6851"
+         print *,"hi mismatch put breakpoint here4 7223"
          print *,"break GLOBALUTIL.F90:6851"
          print *,"datalo,datahi ",lodata(dir2),hidata(dir2)
          print *,"box_type(dir2) ",box_type(dir2)

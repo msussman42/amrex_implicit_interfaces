@@ -645,6 +645,7 @@ void NavierStokes::viscous_boundary_fluxes(
 // interface_cond_avail==1 if interface temperature and mass fraction are
 //   available.
 void NavierStokes::combine_state_variable(
+ int fast_mode,
  int project_option,
  int combine_flag,
  int hflag,
@@ -773,15 +774,20 @@ void NavierStokes::combine_state_variable(
  } else
   amrex::Error("nparts invalid");
 
- for (int data_dir=0;data_dir<AMREX_SPACEDIM;data_dir++) {
-  if (localMF[FSI_GHOST_MAC_MF+data_dir]->nGrow()!=0)
-   amrex::Error("localMF[FSI_GHOST_MAC_MF+data_dir]->nGrow()!=0");
-  if (localMF[FSI_GHOST_MAC_MF+data_dir]->nComp()!=nparts_def*AMREX_SPACEDIM)
-   amrex::Error("localMF[FSI_GHOST_MAC_MF+data_dir]->nComp() bad");
- }
- for (int data_dir=0;data_dir<AMREX_SPACEDIM;data_dir++) {
-  debug_ngrow(FSI_GHOST_MAC_MF+data_dir,0,local_caller_string);
- }
+ if (fast_mode==0) {
+  for (int data_dir=0;data_dir<AMREX_SPACEDIM;data_dir++) {
+   if (localMF[FSI_GHOST_MAC_MF+data_dir]->nGrow()!=0)
+    amrex::Error("localMF[FSI_GHOST_MAC_MF+data_dir]->nGrow()!=0");
+   if (localMF[FSI_GHOST_MAC_MF+data_dir]->nComp()!=nparts_def*AMREX_SPACEDIM)
+    amrex::Error("localMF[FSI_GHOST_MAC_MF+data_dir]->nComp() bad");
+  }
+  for (int data_dir=0;data_dir<AMREX_SPACEDIM;data_dir++) {
+   debug_ngrow(FSI_GHOST_MAC_MF+data_dir,0,local_caller_string);
+  }
+ } else if (fast_mode==1) {
+  //do nothing
+ } else
+  amrex::Error("fast_mode invalid");
 
  int ntsat=EXTRAP_NCOMP_TSAT;
 
@@ -842,8 +848,8 @@ void NavierStokes::combine_state_variable(
  debug_ngrow(VOLUME_MF,1,local_caller_string);
  VOF_Recon_resize(ngrow_distance); //output:SLOPE_RECON_MF
  debug_ngrow(SLOPE_RECON_MF,ngrow_distance,local_caller_string);
- resize_maskfiner(1,MASKCOEF_MF);
- debug_ngrow(MASKCOEF_MF,1,local_caller_string);
+ resize_maskfiner(2,MASKCOEF_MF);
+ debug_ngrow(MASKCOEF_MF,2,local_caller_string);
 
  MultiFab* signed_distance=nullptr;
 
@@ -938,7 +944,16 @@ void NavierStokes::combine_state_variable(
      FArrayBox& voffab=(*localMF[SLOPE_RECON_MF])[mfi];
      FArrayBox& macfab=(*face_mf)[mfi];
      FArrayBox& lsfab=(*LEVEL_COMBINE)[mfi];
-     FArrayBox& solfab=(*localMF[FSI_GHOST_MAC_MF+dir])[mfi];
+
+     int local_mf;
+     if (fast_mode==0) {
+      local_mf=FSI_GHOST_MAC_MF+dir;
+     } else if (fast_mode==1) {
+      local_mf=SLOPE_RECON_MF;
+     } else
+      amrex::Error("fast_mode invalid");
+
+     FArrayBox& solfab=(*localMF[local_mf])[mfi];
      Vector<int> velbc=getBCArray(State_Type,gridno,
        STATECOMP_VEL,STATE_NCOMP_VEL);
 
@@ -947,6 +962,7 @@ void NavierStokes::combine_state_variable(
  
       // declared in: GODUNOV_3D.F90
      fort_combinevelface(
+      &fast_mode,
       &tid_current,
       &hflag,
       &nparts,
@@ -1078,9 +1094,21 @@ void NavierStokes::combine_state_variable(
    } else
     amrex::Error("combine_flag invalid");
 
-   FArrayBox& solxfab=(*localMF[FSI_GHOST_MAC_MF])[mfi];
-   FArrayBox& solyfab=(*localMF[FSI_GHOST_MAC_MF+1])[mfi];
-   FArrayBox& solzfab=(*localMF[FSI_GHOST_MAC_MF+AMREX_SPACEDIM-1])[mfi];
+   int local_mf_x=FSI_GHOST_MAC_MF;
+   int local_mf_y=FSI_GHOST_MAC_MF+1;
+   int local_mf_z=FSI_GHOST_MAC_MF+AMREX_SPACEDIM-1;
+   if (fast_mode==0) {
+    //do nothing
+   } else if (fast_mode==1) {
+    local_mf_x=SLOPE_RECON_MF;
+    local_mf_y=SLOPE_RECON_MF;
+    local_mf_z=SLOPE_RECON_MF;
+   } else
+    amrex::Error("fast_mode invalid");
+
+   FArrayBox& solxfab=(*localMF[local_mf_x])[mfi];
+   FArrayBox& solyfab=(*localMF[local_mf_y])[mfi];
+   FArrayBox& solzfab=(*localMF[local_mf_z])[mfi];
 
    Vector<int> velbc=getBCArray(State_Type,gridno,
      STATECOMP_VEL,STATE_NCOMP_VEL);
@@ -1096,6 +1124,7 @@ void NavierStokes::combine_state_variable(
 
     // fort_combinevel is declared in: GODUNOV_3D.F90
    fort_combinevel(
+    &fast_mode,
     &tid_current,
     &hflag,
     &num_materials_combine,

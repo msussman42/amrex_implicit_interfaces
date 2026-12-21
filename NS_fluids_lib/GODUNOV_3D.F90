@@ -19107,6 +19107,7 @@ stop
       ! project_option==SOLVETYPE_VISC (cell centered velocity)
       ! project_option==SOLVETYPE_PRES (MAC velocity - COMBINEVELFACE is called)
       subroutine fort_combinevel( &
+       fast_mode, &
        tid, &
        hflag, &
        num_materials_combine, &
@@ -19162,6 +19163,7 @@ stop
  
       IMPLICIT NONE
 
+      integer, INTENT(in) :: fast_mode
       integer, INTENT(in) :: tid
       integer, INTENT(in) :: num_materials_combine
       integer, INTENT(in) :: nparts
@@ -19517,11 +19519,19 @@ stop
       maskcov_ptr=>maskcov
       call checkbound_array1(fablo,fabhi,maskcov_ptr,1,-1)
       solxfab_ptr=>solxfab
-      call checkbound_array(fablo,fabhi,solxfab_ptr,0,0)
       solyfab_ptr=>solyfab
-      call checkbound_array(fablo,fabhi,solyfab_ptr,0,1)
       solzfab_ptr=>solzfab
-      call checkbound_array(fablo,fabhi,solzfab_ptr,0,SDIM-1)
+      if (fast_mode.eq.0) then
+       call checkbound_array(fablo,fabhi,solxfab_ptr,0,0)
+       call checkbound_array(fablo,fabhi,solyfab_ptr,0,1)
+       call checkbound_array(fablo,fabhi,solzfab_ptr,0,SDIM-1)
+      else if (fast_mode.eq.1) then
+       !do nothing
+      else
+       print *,"fast_mode invalid ",fast_mode
+       stop
+      endif
+
       LSNEW_ptr=>LSNEW
       call checkbound_array(fablo,fabhi,LSNEW_ptr,1,-1)
 
@@ -19972,91 +19982,100 @@ stop
            stop
           endif
 
-          do cellcomp=1,SDIM
-           if (hflag.eq.0) then !inhomogeneous solid velocity
-            if (im_solid_vel.eq.0) then
-             vsol(cellcomp)=zero
-            else if ((im_solid_vel.ge.1).and. &
-                     (im_solid_vel.le.num_materials)) then
-             if (im_solid_map(partid_vel+1)+1.ne.im_solid_vel) then
-              print *,"im_solid_map(partid_vel+1)+1.ne.im_solid_vel"
-              stop
-             endif
-             if (cellcomp.eq.1) then
-              vsol(cellcomp)=half* &
-                (solxfab(D_DECL(i,j,k),partid_vel*SDIM+cellcomp)+ &
-                 solxfab(D_DECL(i+1,j,k),partid_vel*SDIM+cellcomp))
-             else if (cellcomp.eq.2) then
-              vsol(cellcomp)=half* &
-                (solyfab(D_DECL(i,j,k),partid_vel*SDIM+cellcomp)+ &
-                 solyfab(D_DECL(i,j+1,k),partid_vel*SDIM+cellcomp))
-             else if ((cellcomp.eq.SDIM).and.(SDIM.eq.3)) then
-              vsol(cellcomp)=half* &
-                (solzfab(D_DECL(i,j,k),partid_vel*SDIM+cellcomp)+ &
-                 solzfab(D_DECL(i,j,k+1),partid_vel*SDIM+cellcomp))
-             else
-              print *,"cellcomp invalid fort_combinevel ",cellcomp
-              stop
-             endif
+          if (fast_mode.eq.0) then
 
+           do cellcomp=1,SDIM !19987,20071
+            if (hflag.eq.0) then !inhomogeneous solid velocity
+             if (im_solid_vel.eq.0) then
+              vsol(cellcomp)=zero
+             else if ((im_solid_vel.ge.1).and. &
+                      (im_solid_vel.le.num_materials)) then
+              if (im_solid_map(partid_vel+1)+1.ne.im_solid_vel) then
+               print *,"im_solid_map(partid_vel+1)+1.ne.im_solid_vel"
+               stop
+              endif
+              if (cellcomp.eq.1) then
+               vsol(cellcomp)=half* &
+                 (solxfab(D_DECL(i,j,k),partid_vel*SDIM+cellcomp)+ &
+                  solxfab(D_DECL(i+1,j,k),partid_vel*SDIM+cellcomp))
+              else if (cellcomp.eq.2) then
+               vsol(cellcomp)=half* &
+                 (solyfab(D_DECL(i,j,k),partid_vel*SDIM+cellcomp)+ &
+                  solyfab(D_DECL(i,j+1,k),partid_vel*SDIM+cellcomp))
+              else if ((cellcomp.eq.SDIM).and.(SDIM.eq.3)) then
+               vsol(cellcomp)=half* &
+                 (solzfab(D_DECL(i,j,k),partid_vel*SDIM+cellcomp)+ &
+                  solzfab(D_DECL(i,j,k+1),partid_vel*SDIM+cellcomp))
+              else
+               print *,"cellcomp invalid fort_combinevel ",cellcomp
+               stop
+              endif
+
+             else
+              print *,"im_solid_vel invalid fort_combinevel ",im_solid_vel
+              stop
+             endif
+            else if (hflag.eq.1) then !homogeneous solid velocity
+             vsol(cellcomp)=zero
             else
-             print *,"im_solid_vel invalid fort_combinevel ",im_solid_vel
+             print *,"hflag invalid2 fort_combinevel hflag=",hflag
              stop
             endif
-           else if (hflag.eq.1) then !homogeneous solid velocity
-            vsol(cellcomp)=zero
+           enddo ! cellcomp=1..sdim
+           
+            ! LS>0 if clamped
+           call SUB_clamped_LS(xclamped,cur_time,LS_clamped, &
+             vel_clamped,temperature_clamped,prescribed_flag,dx)
+
+           if (LS_clamped.ge.zero) then
+            is_solid_cell=num_materials+1
+            if (hflag.eq.0) then ! inhomogeneous
+             do dir=1,SDIM
+              vsol(dir)=vel_clamped(dir)
+             enddo
+            else if (hflag.eq.1) then !homogeneous
+             do dir=1,SDIM
+              vsol(dir)=zero
+             enddo
+            else
+             print *,"hflag invalid3 fort_combinevel hflag=",hflag
+             stop
+            endif
+           else if (LS_clamped.lt.zero) then
+            ! do nothing
            else
-            print *,"hflag invalid2 fort_combinevel hflag=",hflag
+            print *,"LS_clamped is NaN fort_combinevel ",LS_clamped
             stop
            endif
-          enddo ! cellcomp=1..sdim
-          
-           ! LS>0 if clamped
-          call SUB_clamped_LS(xclamped,cur_time,LS_clamped, &
-            vel_clamped,temperature_clamped,prescribed_flag,dx)
 
-          if (LS_clamped.ge.zero) then
-           is_solid_cell=num_materials+1
-           if (hflag.eq.0) then ! inhomogeneous
-            do dir=1,SDIM
-             vsol(dir)=vel_clamped(dir)
-            enddo
-           else if (hflag.eq.1) then !homogeneous
-            do dir=1,SDIM
-             vsol(dir)=zero
-            enddo
+           if ((is_solid_cell.ge.1).and. &
+               (is_solid_cell.le.num_materials+1)) then
+    
+            do cellcomp=1,SDIM
+             ucombine(cellcomp)=vsol(cellcomp)
+            enddo ! cellcomp
+
+           else if (is_solid_cell.eq.0) then
+
+            do cellcomp=1,SDIM
+             ucombine(cellcomp)=cellfab(D_DECL(i,j,k),cellcomp)
+            enddo ! cellcomp
+
            else
-            print *,"hflag invalid3 fort_combinevel hflag=",hflag
+            print *,"is_solid_cell invalid fort_combinevel: ",is_solid_cell
             stop
            endif
-          else if (LS_clamped.lt.zero) then
-           ! do nothing
-          else
-           print *,"LS_clamped is NaN fort_combinevel ",LS_clamped
-           stop
-          endif
-
-          if ((is_solid_cell.ge.1).and. &
-              (is_solid_cell.le.num_materials+1)) then
-   
-           do cellcomp=1,SDIM
-            ucombine(cellcomp)=vsol(cellcomp)
-           enddo ! cellcomp
-
-          else if (is_solid_cell.eq.0) then
 
            do cellcomp=1,SDIM
-            ucombine(cellcomp)=cellfab(D_DECL(i,j,k),cellcomp)
+            cellfab(D_DECL(i,j,k),cellcomp)=ucombine(cellcomp)
            enddo ! cellcomp
 
+          else if (fast_mode.eq.1) then
+           !do nothing
           else
-           print *,"is_solid_cell invalid fort_combinevel: ",is_solid_cell
+           print *,"fast_mode invalid ",fast_mode
            stop
           endif
-
-          do cellcomp=1,SDIM
-           cellfab(D_DECL(i,j,k),cellcomp)=ucombine(cellcomp)
-          enddo ! cellcomp
 
          else
           print *,"combine_flag!=FILL_EMPTY_CELL: ",combine_flag
@@ -20927,6 +20946,7 @@ stop
 
        ! combine_flag==FILL_EMPTY_CELL (only overwrite if F=0)
       subroutine fort_combinevelface( &
+       fast_mode, &
        tid, &
        hflag, &
        nparts, &
@@ -20954,6 +20974,7 @@ stop
  
       IMPLICIT NONE
 
+      integer, INTENT(in) :: fast_mode
       integer, INTENT(in) :: tid
       integer, INTENT(in) :: hflag
 
@@ -21045,6 +21066,13 @@ stop
       integer, parameter :: tessellate_dest=TESSELLATE_ALL_RASTER
 
       nmax=POLYGON_LIST_MAX ! in: COMBINEVELFACE
+
+      if (fast_mode.eq.0) then
+       !do nothing
+      else
+       print *,"expecting fast_mode==0"
+       stop
+      endif
 
       if ((tid.lt.0).or. &
           (tid.ge.geom_nthreads)) then

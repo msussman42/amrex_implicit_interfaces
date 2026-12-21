@@ -4122,7 +4122,9 @@ void NavierStokes::do_the_advance(Real timeSEM,Real dtSEM,
        int update_flux=0;
        int interface_cond_avail=0;
 
+       int fast_mode=0;
        ns_level.combine_state_variable(
+        fast_mode,
         SOLVETYPE_HEAT,
         combine_flag,
         hflag,
@@ -4133,6 +4135,7 @@ void NavierStokes::do_the_advance(Real timeSEM,Real dtSEM,
 
        for (int ns=0;ns<num_species_var;ns++) {
         ns_level.combine_state_variable(
+         fast_mode,
          SOLVETYPE_SPEC+ns,
          combine_flag,
          hflag,
@@ -4334,7 +4337,9 @@ void NavierStokes::do_the_advance(Real timeSEM,Real dtSEM,
        int update_flux=0;
        int interface_cond_avail=0;
 
+       int fast_mode=0;
        ns_level.combine_state_variable(
+        fast_mode,
         SOLVETYPE_HEAT,
         combine_flag, //combine_flag==FILL_EMPTY_CELL (Fm=0 cells only)
         hflag,
@@ -4345,6 +4350,7 @@ void NavierStokes::do_the_advance(Real timeSEM,Real dtSEM,
 
        for (int ns=0;ns<num_species_var;ns++) {
         ns_level.combine_state_variable(
+         fast_mode,
          SOLVETYPE_SPEC+ns,
          combine_flag, //combine_flag==FILL_EMPTY_CELL (Fm=0 cells only)
          hflag,
@@ -4353,6 +4359,7 @@ void NavierStokes::do_the_advance(Real timeSEM,Real dtSEM,
        }
 
        ns_level.combine_state_variable(
+        fast_mode,
         SOLVETYPE_VISC, //cell centered velocity
         combine_flag, //combine_flag==FILL_EMPTY_CELL (Fm=0 cells only)
         hflag,
@@ -4362,6 +4369,7 @@ void NavierStokes::do_the_advance(Real timeSEM,Real dtSEM,
        update_flux=1;
 
        ns_level.combine_state_variable(
+        fast_mode,
         SOLVETYPE_PRES, //flux var=mac velocity
         combine_flag,
         hflag,
@@ -4470,7 +4478,9 @@ void NavierStokes::do_the_advance(Real timeSEM,Real dtSEM,
         int interface_cond_avail=0;
 
 	  // declared in: Diffusion.cpp
+	int fast_mode=0;
         ns_level.combine_state_variable(
+         fast_mode,
          SOLVETYPE_VISC,  //cell centered velocity
          combine_flag, //FILL_EMPTY_CELL
          hflag,
@@ -4480,6 +4490,7 @@ void NavierStokes::do_the_advance(Real timeSEM,Real dtSEM,
         update_flux=1;
 
         ns_level.combine_state_variable(
+         fast_mode,
          SOLVETYPE_PRES, //mac velocity
          combine_flag,
          hflag,
@@ -4701,7 +4712,9 @@ void NavierStokes::do_the_advance(Real timeSEM,Real dtSEM,
          int interface_cond_avail=0;
 
 	  // declared in: Diffusion.cpp
+	 int fast_mode=0;
          ns_level.combine_state_variable(
+ 	  fast_mode,
           SOLVETYPE_VISC,  //cell centered velocity
           combine_flag, //FILL_EMPTY_CELL (combine if vfrac<VOFTOL)
           hflag,
@@ -4711,6 +4724,7 @@ void NavierStokes::do_the_advance(Real timeSEM,Real dtSEM,
          update_flux=1;
 
          ns_level.combine_state_variable(
+ 	  fast_mode,
           SOLVETYPE_PRES, //mac velocity
           combine_flag,
           hflag,
@@ -4910,7 +4924,9 @@ void NavierStokes::do_the_advance(Real timeSEM,Real dtSEM,
         int hflag=0;
         int update_flux=0;
         int interface_cond_avail=0;
+	int fast_mode=0;
         ns_level.combine_state_variable(
+	 fast_mode,
          SOLVETYPE_VISC, // cell centered velocity
          combine_flag, // FILL_EMPTY_CELL (combine if vfrac<VOFTOL)
          hflag,
@@ -4920,6 +4936,7 @@ void NavierStokes::do_the_advance(Real timeSEM,Real dtSEM,
         update_flux=1;
 
         ns_level.combine_state_variable(
+	 fast_mode,
          SOLVETYPE_PRES, //flux var = mac velocity
          combine_flag,
          hflag,
@@ -14948,7 +14965,9 @@ void NavierStokes::multiphase_project(int project_option) {
     int update_flux=0;
     int interface_cond_avail=0;
 
+    int fast_mode=0;
     ns_level.combine_state_variable(
+     fast_mode,
      SOLVETYPE_HEAT,
      combine_flag, //FILL_EMPTY_CELL
      hflag,
@@ -14959,6 +14978,7 @@ void NavierStokes::multiphase_project(int project_option) {
 
     for (int ns=0;ns<num_species_var;ns++) {
      ns_level.combine_state_variable(
+      fast_mode,
       SOLVETYPE_SPEC+ns,
       combine_flag, //FILL_EMPTY_CELL
       hflag,
@@ -15596,7 +15616,9 @@ void NavierStokes::veldiffuseALL() {
    //FVM->mass weighted average if no phase change. 
    combine_flag=FVM_TO_GFM; 
 
+   int fast_mode=0;
    ns_level.combine_state_variable(
+    fast_mode,
     SOLVETYPE_HEAT,
     combine_flag, //FVM_TO_GFM
     hflag,
@@ -15612,6 +15634,7 @@ void NavierStokes::veldiffuseALL() {
     combine_flag=FVM_TO_GFM; 
 
     ns_level.combine_state_variable(
+     fast_mode,
      SOLVETYPE_SPEC+ns,
      combine_flag, //FVM_TO_GFM
      hflag,
@@ -16221,7 +16244,9 @@ void NavierStokes::veldiffuseALL() {
     //GFM copied to FVM if no phase change.
    combine_flag=GFM_TO_FVM; 
 
+   int fast_mode=0;
    ns_level.combine_state_variable(
+    fast_mode,
     SOLVETYPE_HEAT,
     combine_flag, //GFM_TO_FVM
     hflag,
@@ -16237,6 +16262,7 @@ void NavierStokes::veldiffuseALL() {
     combine_flag=GFM_TO_FVM;
 
     ns_level.combine_state_variable(
+     fast_mode,
      SOLVETYPE_SPEC+ns,
      combine_flag, //GFM_TO_FVM
      hflag,

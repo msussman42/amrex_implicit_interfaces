@@ -7311,6 +7311,7 @@ END SUBROUTINE SIMP
       return
       end subroutine fort_fillbdry_flux
 
+        !called from NavierStokes.cpp NavierStokes::volWgtSum
       subroutine fort_summass( &
         tid, &
         level, &
@@ -7324,7 +7325,7 @@ END SUBROUTINE SIMP
         cellten,DIMS(cellten), &
         lsfab,DIMS(lsfab), &
         maskSEM,DIMS(maskSEM), &
-        mask,DIMS(mask), &
+        mask_cov,DIMS(mask_cov), &
         drag,DIMS(drag), &
         slopes,DIMS(slopes), &
         den,DIMS(den), &
@@ -7383,7 +7384,7 @@ END SUBROUTINE SIMP
       integer :: growlo(3),growhi(3)
       integer, INTENT(in) :: DIMDEC(cellten)
       integer, INTENT(in) :: DIMDEC(lsfab)
-      integer, INTENT(in) :: DIMDEC(mask)
+      integer, INTENT(in) :: DIMDEC(mask_cov)
       integer, INTENT(in) :: DIMDEC(maskSEM)
       integer, INTENT(in) :: DIMDEC(drag)
       integer, INTENT(in) :: DIMDEC(slopes)
@@ -7402,8 +7403,8 @@ END SUBROUTINE SIMP
       real(amrex_real), pointer :: lsfab_ptr(D_DECL(:,:,:),:)
       real(amrex_real), INTENT(in), target ::  maskSEM(DIMV(maskSEM))
       real(amrex_real), pointer :: maskSEM_ptr(D_DECL(:,:,:))
-      real(amrex_real), INTENT(in), target ::  mask(DIMV(mask))
-      real(amrex_real), pointer :: mask_ptr(D_DECL(:,:,:))
+      real(amrex_real), INTENT(in), target ::  mask_cov(DIMV(mask_cov))
+      real(amrex_real), pointer :: mask_cov_ptr(D_DECL(:,:,:))
       real(amrex_real), INTENT(in), target ::  drag(DIMV(drag),N_DRAG)
       real(amrex_real), pointer :: drag_ptr(D_DECL(:,:,:),:)
       real(amrex_real), INTENT(in), target :: &
@@ -7508,7 +7509,7 @@ END SUBROUTINE SIMP
       cellten_ptr=>cellten
       lsfab_ptr=>lsfab
       maskSEM_ptr=>maskSEM
-      mask_ptr=>mask
+      mask_cov_ptr=>mask_cov
       drag_ptr=>drag
       slopes_ptr=>slopes
       den_ptr=>den
@@ -7591,7 +7592,7 @@ END SUBROUTINE SIMP
 
       call checkbound_array(fablo,fabhi,lsfab_ptr,2,-1) 
       call checkbound_array1(fablo,fabhi,maskSEM_ptr,1,-1) 
-      call checkbound_array1(fablo,fabhi,mask_ptr,2,-1) 
+      call checkbound_array1(fablo,fabhi,mask_cov_ptr,2,-1) 
       call checkbound_array(fablo,fabhi,slopes_ptr,2,-1) 
       call checkbound_array(fablo,fabhi,den_ptr,1,-1) 
 
@@ -7636,7 +7637,7 @@ END SUBROUTINE SIMP
       do k=growlo(3),growhi(3)
       do j=growlo(2),growhi(2)
       do i=growlo(1),growhi(1)
-       if (mask(D_DECL(i,j,k)).gt.zero) then
+       if (mask_cov(D_DECL(i,j,k)).gt.zero) then
 
         call gridsten(xsten,xlo,i,j,k,fablo,bfact,dx,nhalf)
         call Box_volumeFAST(bfact,dx,xsten,nhalf, &
@@ -8267,7 +8268,7 @@ END SUBROUTINE SIMP
          stop
         endif
 
-       endif  ! mask>0
+       endif  ! mask_cov>0
 
       enddo
       enddo
@@ -8286,12 +8287,12 @@ END SUBROUTINE SIMP
           k=0 
           do j = growlo(2),growhi(2)+1
           do i = growlo(1),growhi(1)
-           if ((mask(D_DECL(i,j,k)).gt.zero).and. &
-               (mask(D_DECL(i,j-1,k)).gt.zero).and. &
-               (mask(D_DECL(i+1,j,k)).gt.zero).and. &
-               (mask(D_DECL(i+1,j-1,k)).gt.zero).and. &
-               (mask(D_DECL(i-1,j,k)).gt.zero).and. &
-               (mask(D_DECL(i-1,j-1,k)).gt.zero)) then
+           if ((mask_cov(D_DECL(i,j,k)).gt.zero).and. &
+               (mask_cov(D_DECL(i,j-1,k)).gt.zero).and. &
+               (mask_cov(D_DECL(i+1,j,k)).gt.zero).and. &
+               (mask_cov(D_DECL(i+1,j-1,k)).gt.zero).and. &
+               (mask_cov(D_DECL(i-1,j,k)).gt.zero).and. &
+               (mask_cov(D_DECL(i-1,j-1,k)).gt.zero)) then
             dir=R_dir+1  !R_dir=0 r=h(z)  dir=1
             im=1
 
@@ -8349,7 +8350,7 @@ END SUBROUTINE SIMP
               coflow_R_of_Z(j_external)=xcrit
              endif ! interface found
             enddo ! iside
-           endif  ! mask>0
+           endif  ! mask_cov>0
           enddo
           enddo
 
@@ -8369,12 +8370,12 @@ END SUBROUTINE SIMP
 
            do i = growlo(1),growhi(1)+1
            do k = growlo(3),growhi(3) 
-            if ((mask(D_DECL(i,j,k)).gt.zero).and. &
-                (mask(D_DECL(i-1,j,k)).gt.zero).and. &
-                (mask(D_DECL(i,j,k+1)).gt.zero).and. &
-                (mask(D_DECL(i-1,j,k+1)).gt.zero).and. &
-                (mask(D_DECL(i,j,k-1)).gt.zero).and. &
-                (mask(D_DECL(i-1,j,k-1)).gt.zero)) then
+            if ((mask_cov(D_DECL(i,j,k)).gt.zero).and. &
+                (mask_cov(D_DECL(i-1,j,k)).gt.zero).and. &
+                (mask_cov(D_DECL(i,j,k+1)).gt.zero).and. &
+                (mask_cov(D_DECL(i-1,j,k+1)).gt.zero).and. &
+                (mask_cov(D_DECL(i,j,k-1)).gt.zero).and. &
+                (mask_cov(D_DECL(i-1,j,k-1)).gt.zero)) then
              dir=R_dir+1  ! R_dir=sdim-1  dir=sdim  z=h(x)
              im=1  ! check liquid height
              vofcomp=(im-1)*ngeom_recon+1
@@ -8464,7 +8465,7 @@ END SUBROUTINE SIMP
               endif
 
              enddo ! iside
-            endif  ! mask>0
+            endif  ! mask_cov>0
            enddo
            enddo ! i,j
 

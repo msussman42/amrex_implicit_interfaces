@@ -923,6 +923,7 @@ extern "C"
 
 
    void fort_combinevel(
+     int* fast_mode, 
      int* tid,
      int* hflag,
      int* num_materials_combine,
@@ -972,6 +973,7 @@ extern "C"
 
 
    void fort_combinevelface(
+     int* fast_mode, 
      int* tid,
      int* hflag,
      int* nparts,

@@ -21945,7 +21945,10 @@ NavierStokes::GetDrag(int isweep) {
  int update_flux=0;
  int interface_cond_avail=0;
 
+ int fast_mode=0;
+
  combine_state_variable(
+  fast_mode,
   SOLVETYPE_VISC,
   combine_flag,
   hflag,
@@ -21955,6 +21958,7 @@ NavierStokes::GetDrag(int isweep) {
  update_flux=1;
 
  combine_state_variable(
+  fast_mode,
   SOLVETYPE_PRES,
   combine_flag,
   hflag,
@@ -22162,8 +22166,9 @@ NavierStokes::GetDrag(int isweep) {
  combine_flag=FILL_EMPTY_CELL;
  hflag=0;
  update_flux=0;
-
+ 
  combine_state_variable(
+  fast_mode,
   SOLVETYPE_VISC,
   combine_flag,
   hflag,
@@ -22173,6 +22178,7 @@ NavierStokes::GetDrag(int isweep) {
  update_flux=1;
 
  combine_state_variable(
+  fast_mode,
   SOLVETYPE_PRES,
   combine_flag,
   hflag,
@@ -23406,6 +23412,7 @@ void NavierStokes::volWgtSum(int isweep,int fast_mode) {
  int update_flux=0;
  int interface_cond_avail=0; // T_I,Y_I not available.
  combine_state_variable(
+  fast_mode,
   SOLVETYPE_VISC,
   combine_flag,
   hflag,
@@ -23416,6 +23423,7 @@ void NavierStokes::volWgtSum(int isweep,int fast_mode) {
  debug_ngrow(MASKCOEF_MF,2,local_caller_string);
  debug_ngrow(MASKSEM_MF,1,local_caller_string);
 
+   //declared in NavierStokes2.cpp
  VOF_Recon_resize(2); //output:SLOPE_RECON_MF
  debug_ngrow(SLOPE_RECON_MF,2,local_caller_string);
 
@@ -23462,6 +23470,7 @@ void NavierStokes::volWgtSum(int isweep,int fast_mode) {
   update_flux=1;
 
   combine_state_variable(
+   fast_mode,
    SOLVETYPE_PRES,
    combine_flag,
    hflag,
@@ -27584,7 +27593,9 @@ NavierStokes::post_init_state () {
   update_flux=0;
   interface_cond_avail=0;
 
+  int fast_mode=0;
   ns_level.combine_state_variable(
+    fast_mode,
     SOLVETYPE_HEAT,
     combine_flag,
     hflag,
@@ -27595,6 +27606,7 @@ NavierStokes::post_init_state () {
 
   for (int ns=0;ns<num_species_var;ns++) {
    ns_level.combine_state_variable(
+    fast_mode,
     SOLVETYPE_SPEC+ns,
     combine_flag,
     hflag,
@@ -27706,7 +27718,9 @@ NavierStokes::post_init_state () {
    update_flux=0;
    interface_cond_avail=0;
 
+   int fast_mode=0;
    ns_level.combine_state_variable(
+    fast_mode,
     SOLVETYPE_VISC,
     combine_flag,
     hflag,
@@ -27716,6 +27730,7 @@ NavierStokes::post_init_state () {
    update_flux=1;
 
    ns_level.combine_state_variable(
+    fast_mode,
     SOLVETYPE_PRES,
     combine_flag,
     hflag,
@@ -27735,7 +27750,9 @@ NavierStokes::post_init_state () {
    hflag=0;
    update_flux=0;
    interface_cond_avail=0;
+   int fast_mode=0;
    ns_level.combine_state_variable(
+    fast_mode,
     SOLVETYPE_VISC,
     combine_flag,
     hflag,
@@ -27745,6 +27762,7 @@ NavierStokes::post_init_state () {
    update_flux=1;
 
    ns_level.combine_state_variable(
+    fast_mode,
     SOLVETYPE_PRES,
     combine_flag,
     hflag,

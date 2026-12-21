@@ -37,7 +37,8 @@ amr.plotfile_on_restart=1
 
 amr.n_cell    = 24 32
 amr.max_level =  2
-ns.ns_tiling=true
+#ns.ns_tiling=true
+ns.ns_tiling=false
 #amr.max_level =  0
 # 0- 1 level 1- 2 levels  2- 3 levels
 amr.n_error_buf     = 2 2 2 2 2  # number of buffer cells in error est

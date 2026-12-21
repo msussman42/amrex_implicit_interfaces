@@ -683,6 +683,7 @@ protected:
                 int scomp,int dcomp,int ncomp);
 
     void combine_state_variable(
+     int fast_mode,
      int project_option,
      int combine_flag,
      int hflag,
