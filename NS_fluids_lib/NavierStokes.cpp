@@ -5041,7 +5041,7 @@ NavierStokes::read_params ()
       material_conservation_form[im]=1;
       int imp1=im+1;
       if (fort_is_elastic_base(&tessellate_elastic_separately[im],&imp1)==1) {
-       material_conservation_form[im]=0;
+       material_conservation_form[im]=1;
       } 
      } else
       amrex::Error("material_type invalid");
