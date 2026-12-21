@@ -20888,9 +20888,9 @@ end subroutine print_visual_descriptor
 
       if ((rho0.gt.zero).and. &
           (rho.gt.zero).and. &
-          (T0.ge.zero).and. &
+          (T0.gt.zero).and. &
           (internal_energy.ge.zero).and. &
-          (e0.ge.zero).and. &
+          (e0.gt.zero).and. &
           (im.ge.1).and. &
           (im.le.num_materials)) then
        !do nothing
@@ -21063,6 +21063,109 @@ end subroutine print_visual_descriptor
       return
       end subroutine SOUNDSQR_Mie_Gruneison
 
+      subroutine INTERNAL_Mie_Gruneison_rho_P(rho,pressure, &
+                      internal_energy,im)
+      use probcommon_module
+      IMPLICIT NONE
+
+      integer, intent(in) :: im
+      real(amrex_real), intent(in) :: rho,pressure
+      real(amrex_real), intent(out) :: internal_energy
+
+      real(amrex_real) :: rho0,T0,e0,p0_factor
+      real(amrex_real) :: V0,V,Gamma0,c0,s
+      real(amrex_real) :: eta
+      real(amrex_real) :: mu
+      real(amrex_real) :: rho0_c0_sq
+      real(amrex_real) :: denom
+      real(amrex_real) :: denom_sq
+      real(amrex_real) :: P_H
+ 
+      rho0=fort_denconst(im)
+      T0=fort_tempconst(im)
+
+      call INTERNAL_Mie_Gruneison(rho0,T0,e0,im)
+
+      if ((rho0.gt.zero).and. &
+          (rho.gt.zero).and. &
+          (T0.gt.zero).and. &
+          (pressure.ge.zero).and. &
+          (e0.gt.zero).and. &
+          (im.ge.1).and. &
+          (im.le.num_materials)) then
+       !do nothing
+      else
+       print *,"INTERNAL_Mie_Gruneison_rho_P  invalid parms"
+       print *,"rho0=",rho0
+       print *,"rho=",rho
+       print *,"T0=",T0
+       print *,"pressure=",pressure
+       print *,"e0=",e0
+       print *,"im=",im
+       stop
+      endif
+
+      V0=one/rho0
+      V=one/rho
+      Gamma0=fort_stiffGAMMA(im)
+      c0=fort_stiff_sound_speed(im)
+      if ((Gamma0.ge.one).and.(Gamma0.le.2.0d0).and.(c0.gt.zero)) then
+       !do nothing
+      else
+       print *,"Gamma0 or c0 invalid:",Gamma0,c0
+       stop
+      endif
+      s=fort_mie_gruneisen_s(im)
+
+      if ((s.ge.1.2d0).and.(s.le.1.9d0)) then
+       !do nothing
+      else
+       print *,"s invalid ",s
+       stop
+      endif
+
+      eta=rho/rho0
+      mu=eta-1.0d0
+      rho0_c0_sq=rho0*c0*c0
+
+      p0_factor=1.0D+6/(Gamma0*rho0*e0)
+
+      if (mu.gt.zero) then !rho>=rho0
+
+       denom=1.0d0-(s-1.0d0)*mu
+       if (denom.le.1.0D-12) then
+        print *,"Compression exceeds Hugoniot asymptotic limit."
+        stop
+       endif
+       denom_sq=denom*denom
+        !mu=xi/(1-xi)
+        !1+mu=1/(1-xi)
+        !denom=(1-s xi)/(1-xi)
+        !P_H=rho0 c0^2 xi/(1-s xi)^2
+       P_H=(rho0_c0_sq*mu*(1.0d0+mu))/denom_sq
+       P_H=P_H*(1.0d0 - 0.5d0 * Gamma0 * mu)
+       internal_energy=(pressure-P_H)/(rho0*Gamma0*p0_factor)
+
+      else if (mu.le.zero) then !rho<rho0
+
+        ! rho0 c0^2 mu= rho0 c0^2 (rho/rho0 -1)=c0^2 (rho-rho0)
+       P_H = rho0_c0_sq * mu;
+       internal_energy=(pressure-P_H)/(rho0*Gamma0*p0_factor)
+
+      else
+       print *,"mu invalid: ",mu
+       stop
+      endif 
+
+      if (internal_energy.ge.zero) then
+       !do nothing
+      else
+       print *,"internal_energy invalid ",internal_energy
+       stop
+      endif
+
+      return
+      end subroutine INTERNAL_Mie_Gruneison_rho_P
 
       subroutine INTERNAL_Mie_Gruneison(rho,temperature, &
                       internal_energy,im)
@@ -21110,6 +21213,257 @@ end subroutine print_visual_descriptor
       end subroutine TEMPERATURE_Mie_Gruneison
 
 
+       !material type=38
+      subroutine EOS_Mie_Gruneison_generalADIABAT(rho,internal_energy, &
+        pressure,soundsqr,im)
+      use probcommon_module
+      IMPLICIT NONE
+
+      integer, intent(in) :: im
+      real(amrex_real), intent(in) :: rho,internal_energy
+      real(amrex_real), intent(out) :: pressure
+      real(amrex_real), intent(out) :: soundsqr
+      real(amrex_real) :: rho0,T0,e0,p0_factor
+      real(amrex_real) :: V0,V,Gamma0,c0,s
+      real(amrex_real) :: eta
+      real(amrex_real) :: mu
+      real(amrex_real) :: rho0_c0_sq
+      real(amrex_real) :: denom
+      real(amrex_real) :: denom_sq
+      real(amrex_real) :: denom_cu
+      real(amrex_real) :: P_H
+      real(amrex_real) :: dPH_dmu
+      real(amrex_real) :: P
+      real(amrex_real) :: dP_drho_e
+      real(amrex_real) :: dP_de_rho
+      real(amrex_real) :: c_sq
+ 
+      rho0=fort_denconst(im)
+      T0=fort_tempconst(im)
+
+      call INTERNAL_Mie_GruneisonADIABAT(rho0,T0,e0,im)
+
+      if ((rho0.gt.zero).and. &
+          (rho.gt.zero).and. &
+          (T0.gt.zero).and. &
+          (internal_energy.ge.zero).and. &
+          (e0.gt.zero).and. &
+          (im.ge.1).and. &
+          (im.le.num_materials)) then
+       !do nothing
+      else
+       print *,"EOS_Mie_Gruneison ADIABAT invalid parms"
+       print *,"rho0=",rho0
+       print *,"rho=",rho
+       print *,"T0=",T0
+       print *,"internal_energy=",internal_energy
+       print *,"e0=",e0
+       print *,"im=",im
+       stop
+      endif
+
+      V0=one/rho0
+      V=one/rho
+      Gamma0=fort_stiffGAMMA(im)
+      c0=fort_stiff_sound_speed(im)
+      if ((Gamma0.ge.one).and.(Gamma0.le.2.0d0).and.(c0.gt.zero)) then
+       !do nothing
+      else
+       print *,"Gamma0 or c0 invalid:",Gamma0,c0
+       stop
+      endif
+      s=fort_mie_gruneisen_s(im)
+
+      if ((s.ge.1.2d0).and.(s.le.1.9d0)) then
+       !do nothing
+      else
+       print *,"s invalid ",s
+       stop
+      endif
+
+      eta=rho/rho0
+      mu=eta-1.0d0
+      rho0_c0_sq=rho0*c0*c0
+
+      p0_factor=1.0D+6/(Gamma0*rho0*e0)
+
+      if (mu.gt.zero) then !rho>=rho0
+
+       denom=1.0d0-(s-1.0d0)*mu
+       if (denom.le.1.0D-12) then
+        print *,"Compression exceeds Hugoniot asymptotic limit."
+        stop
+       endif
+       denom_sq=denom*denom
+       denom_cu=denom_sq*denom
+        !mu=xi/(1-xi)
+        !1+mu=1/(1-xi)
+        !denom=(1-s xi)/(1-xi)
+        !P_H=rho0 c0^2 xi/(1-s xi)^2
+       P_H=(rho0_c0_sq*mu*(1.0d0+mu))/denom_sq
+       dPH_dmu=rho0_c0_sq * (1.0d0 + (s + 1.0d0) * mu) / denom_cu
+       P=P_H * (1.0d0 - 0.5d0 * Gamma0 * mu) + &
+         rho0 * Gamma0 * internal_energy*p0_factor
+       pressure=P
+
+       if (pressure.gt.P_cav_mie_gruneisen) then
+        !do nothing
+       else if (pressure.le.P_cav_mie_gruneisen) then
+
+         print *,"pressure invalid(a): ",pressure
+         print *,"c0=",c0
+         print *,"e0=",e0
+         print *,"rho=",rho
+         print *,"rho0=",rho0
+         print *,"Gamma0=",Gamma0
+         print *,"internal_energy=",internal_energy
+         print *,"p0_factor=",p0_factor
+         stop
+
+       else
+        print *,"pressure corrupt: ",pressure
+        stop
+       endif
+
+       dP_drho_e = (dPH_dmu * (1.0d0 - 0.5d0 * Gamma0 * mu) -  &
+                    0.5d0 * Gamma0 * P_H) / rho0
+       dP_de_rho = rho0 * Gamma0 * p0_factor;
+
+       c_sq = dP_drho_e + (P / (rho * rho)) * dP_de_rho
+
+      else if (mu.le.zero) then !rho<rho0
+
+        ! rho0 c0^2 mu= rho0 c0^2 (rho/rho0 -1)=c0^2 (rho-rho0)
+       P = rho0_c0_sq * mu + rho0 * Gamma0 * internal_energy*p0_factor;
+       pressure=P
+
+       if (pressure.gt.P_cav_mie_gruneisen) then
+        !do nothing
+       else if (pressure.le.P_cav_mie_gruneisen) then
+
+        pressure=P_cav_mie_gruneisen
+
+        if (pressure.gt.zero) then
+         !do nothing
+        else if (pressure.le.zero) then
+
+         print *,"pressure invalid(b): ",pressure
+         print *,"c0=",c0
+         print *,"e0=",e0
+         print *,"rho=",rho
+         print *,"rho0=",rho0
+         print *,"Gamma0=",Gamma0
+         print *,"internal_energy=",internal_energy
+         print *,"p0_factor=",p0_factor
+         stop
+        else
+         print *,"pressure corrupt: ",pressure
+         stop
+        endif
+       else
+        print *,"pressure corrupt: ",pressure
+        stop
+       endif
+
+       dP_drho_e = c0 * c0;
+       dP_de_rho = rho0 * Gamma0 * p0_factor;
+
+       c_sq = dP_drho_e + (P / (rho * rho)) * dP_de_rho;
+
+      else
+       print *,"mu invalid: ",mu
+       stop
+      endif 
+      soundsqr=c_sq
+
+      return
+      end subroutine EOS_Mie_Gruneison_generalADIABAT
+
+       !material type=38
+      subroutine EOS_Mie_GruneisonADIABAT(rho,internal_energy, &
+        pressure,im)
+      use probcommon_module
+      IMPLICIT NONE
+
+      integer, intent(in) :: im
+      real(amrex_real), intent(in) :: rho,internal_energy
+      real(amrex_real), intent(out) :: pressure
+      real(amrex_real) :: soundsqr
+
+      call EOS_Mie_Gruneison_generalADIABAT(rho,internal_energy, &
+        pressure,soundsqr,im)
+
+      return
+      end subroutine EOS_Mie_GruneisonADIABAT
+
+! c^2 = dp/drho + p dp/de / rho^2
+      subroutine SOUNDSQR_Mie_GruneisonADIABAT(rho,internal_energy, &
+          soundsqr,im)
+      use probcommon_module
+      IMPLICIT NONE
+
+      integer, intent(in) :: im
+      real(amrex_real), intent(in) :: rho,internal_energy
+      real(amrex_real), intent(out) :: soundsqr
+      real(amrex_real) :: pressure
+
+      call EOS_Mie_Gruneison_generalADIABAT(rho,internal_energy, &
+        pressure,soundsqr,im)
+
+      if (soundsqr.gt.zero) then
+       !do nothing
+      else
+       print *,"soundsqr invalid: ",soundsqr
+       stop
+      endif
+
+      return
+      end subroutine SOUNDSQR_Mie_GruneisonADIABAT
+
+      subroutine INTERNAL_Mie_GruneisonADIABAT(rho,temperature, &
+                      internal_energy,im)
+      use probcommon_module
+      IMPLICIT NONE
+
+      integer, intent(in) :: im
+      real(amrex_real), intent(in) :: rho,temperature
+      real(amrex_real), intent(out) :: internal_energy
+      real(amrex_real) :: cv
+
+      if ((rho.gt.zero).and.(temperature.ge.zero)) then
+!      cv=4.1855D+7
+       cv=fort_stiffCV(im)
+       internal_energy=cv*temperature
+      else
+       print *,"rho or temperature invalid:",rho,temperature
+       stop
+      endif
+
+      return
+      end subroutine INTERNAL_Mie_GruneisonADIABAT
+
+
+      subroutine TEMPERATURE_Mie_GruneisonADIABAT(rho,temperature, &
+                      internal_energy,im)
+      use probcommon_module
+      IMPLICIT NONE
+
+      integer, intent(in) :: im
+      real(amrex_real), intent(in) :: rho,internal_energy
+      real(amrex_real), intent(out) :: temperature
+      real(amrex_real) :: cv
+
+      if ((rho.gt.zero).and.(internal_energy.ge.zero)) then
+!      cv=4.1855D+7
+       cv=fort_stiffCV(im)
+       temperature=internal_energy/cv
+      else
+       print *,"rho or internal_energy invalid: ",rho,internal_energy
+       stop
+      endif
+
+      return
+      end subroutine TEMPERATURE_Mie_GruneisonADIABAT
 
 ! A fully compressible, two-dimensional model of small, high-speed, cavitating
 ! nozzles, Schmidt et al, Atomization and Sprays, vol 9, 255-276 (1999)
@@ -25502,6 +25856,8 @@ end subroutine print_visual_descriptor
        call EOS_Mie_Gruneison(rho,internal_energy,pressure,im)
       else if (imattype.eq.37) then
        call EOS_Sandusky_jwl(rho,internal_energy,pressure)
+      else if (imattype.eq.38) then
+       call EOS_Mie_GruneisonADIABAT(rho,internal_energy,pressure,im)
       else
        print *,"imattype invalid EOS_material_CORE: ",imattype
        stop
@@ -25658,6 +26014,8 @@ end subroutine print_visual_descriptor
        call SOUNDSQR_Mie_Gruneison(rho,internal_energy,soundsqr,im)
       else if (imattype.eq.37) then
        call SOUNDSQR_Sandusky_jwl(rho,internal_energy,soundsqr)
+      else if (imattype.eq.38) then
+       call SOUNDSQR_Mie_GruneisonADIABAT(rho,internal_energy,soundsqr,im)
       else
        print *,"imattype invalid SOUNDSQR_material_CORE: ",imattype
        stop
@@ -25760,6 +26118,9 @@ end subroutine print_visual_descriptor
        call INTERNAL_Mie_Gruneison(rho,temperature,local_internal_energy,im)
       else if (imattype.eq.37) then
        call INTERNAL_jwl(rho,temperature,local_internal_energy)
+      else if (imattype.eq.38) then
+       call INTERNAL_Mie_GruneisonADIABAT(rho,temperature, &
+               local_internal_energy,im)
       else
        print *,"imattype invalid INTERNAL_material_CORE: ",imattype
        stop
@@ -25858,6 +26219,8 @@ end subroutine print_visual_descriptor
        call TEMPERATURE_Mie_Gruneison(rho,temperature,internal_energy,im)
       else if (imattype.eq.37) then
        call TEMPERATURE_jwl(rho,temperature,internal_energy)
+      else if (imattype.eq.38) then
+       call TEMPERATURE_Mie_GruneisonADIABAT(rho,temperature,internal_energy,im)
       else
        print *,"imattype invalid TEMPERATURE_material_CORE"
        print *,"imattype= ",imattype

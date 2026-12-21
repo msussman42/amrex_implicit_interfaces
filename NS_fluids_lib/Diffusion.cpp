@@ -945,7 +945,7 @@ void NavierStokes::combine_state_variable(
      FArrayBox& macfab=(*face_mf)[mfi];
      FArrayBox& lsfab=(*LEVEL_COMBINE)[mfi];
 
-     int local_mf;
+     int local_mf=FSI_GHOST_MAC_MF+dir;
      if (fast_mode==0) {
       local_mf=FSI_GHOST_MAC_MF+dir;
      } else if (fast_mode==1) {
