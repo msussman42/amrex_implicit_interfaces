@@ -21231,6 +21231,7 @@ end subroutine print_visual_descriptor
       real(amrex_real) :: local_soundsqr
       real(amrex_real) :: local_pressure
       real(amrex_real) :: xlo,xhi,d_xi_d_rho,quad_sum,x,r
+      real(amrex_real) :: quad_sum_test,quad_expect
       integer iquad
       integer, parameter :: nquad=10
       real(amrex_real) :: xquad(nquad)
@@ -21309,7 +21310,7 @@ end subroutine print_visual_descriptor
       d_xi_d_rho=rho0/(rho*rho)
 
       quad_sum=zero
-
+      quad_sum_test=zero
       do iquad=1,nquad
        x=0.5d0*(xhi-xlo)*xquad(iquad)+0.5d0*(xhi+xlo)
         !rho0/r=1-x  r=rho0/(1-x)
@@ -21317,8 +21318,14 @@ end subroutine print_visual_descriptor
        call EOS_Mie_Gruneison_general_part1(r, &
         dataquad(iquad),local_soundsqr,im)
        quad_sum=quad_sum+half*(xhi-xlo)*wquad(iquad)* &
+        dataquad(iquad)* &
         (alpha/rho0)*exp(alpha*(xhi-x)/rho0)
+       quad_sum_test=quad_sum_test+wquad(iquad)*(xquad(iquad)**10)
       enddo
+
+      quad_expect=two/11.0d0
+      call sanity_check_relative_error(quad_expect,quad_sum_test)
+
       call EOS_Mie_Gruneison_general_part1(rho, &
         local_pressure,local_soundsqr,im)
       P=local_pressure+alpha*e0*exp(alpha*rho0*xhi)+quad_sum

@@ -23144,14 +23144,16 @@ stop
       if (ENUM_NUM_TENSOR_TYPE_BASE.eq.2*SDIM) then
        ! do nothing
       else
-       print *,"ENUM_NUM_TENSOR_TYPE_BASE invalid"
+       print *,"ENUM_NUM_TENSOR_TYPE_BASE invalid ", &
+         ENUM_NUM_TENSOR_TYPE_BASE
        stop
       endif
       if (ENUM_NUM_TENSOR_TYPE.eq. &
           ENUM_NUM_TENSOR_TYPE_BASE+ENUM_NUM_TENSOR_EXTRA) then
        ! do nothing
       else
-       print *,"ENUM_NUM_TENSOR_TYPE invalid"
+       print *,"ENUM_NUM_TENSOR_TYPE invalid ", &
+          ENUM_NUM_TENSOR_TYPE
        stop
       endif
 
