@@ -14520,6 +14520,8 @@ stop
 
             if (material_conservation_form(im).eq.0) then
              !do nothing
+            else if (material_conservation_form(im).eq.2) then
+             !do nothing
             else if (material_conservation_form(im).eq.1) then
 
              call init_massfrac_parm(dencore(im),massfrac_parm,im)
@@ -15708,7 +15710,19 @@ stop
         if (is_compressible_mat(im).eq.0) then
          vol_target_local=volmat_depart_cor(im)
         else if (is_compressible_mat(im).eq.1) then
-         !do nothing
+
+         if (material_conservation_form(im).eq.0) then
+          vol_target_local=volmat_depart_cor(im)
+         else if (material_conservation_form(im).eq.2) then
+          !do nothing
+         else if (material_conservation_form(im).eq.1) then
+          !do nothing
+         else
+          print *,"material_conservation_form(im) invalid ", &
+            material_conservation_form
+          stop
+         endif
+
         else
          print *, &
            "is_compressible_mat invalid"
@@ -15994,6 +16008,8 @@ stop
             else if (is_compressible_mat(im).eq.1) then
 
              if (material_conservation_form(im).eq.0) then
+              !do nothing
+             else if (material_conservation_form(im).eq.2) then
               !do nothing
              else if (material_conservation_form(im).eq.1) then
 

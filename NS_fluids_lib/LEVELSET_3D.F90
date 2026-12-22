@@ -13119,7 +13119,8 @@ stop
 
           else if (is_compressible_mat(im_majority).eq.1) then
 
-           if (material_conservation_form(im_majority).eq.0) then
+           if ((material_conservation_form(im_majority).eq.0).or. &
+               (material_conservation_form(im_majority).eq.2)) then
 
             if (is_rigid(im_majority).eq.0) then
              rhs(D_DECL(i,j,k),1)=Eforce_non_conservative
@@ -13271,33 +13272,15 @@ stop
                 stop
                endif
 
-              else if (material_conservation_form(im).eq.0) then
-
-               ! dt div(u)
-               ! rho^{n+1}=rho^{n} - dt divu \rho
-               if (divu_cell_center.gt.zero) then
-                rho=rho/(one+divu_cell_center) 
-               else if (divu_cell_center.le.zero) then
-                rho=rho*(one-divu_cell_center)
-               else
-                print *,"divu_cell_center invalid: ",divu_cell_center
-                stop
-               endif
-               if (rho.gt.zero) then
-                dendest(D_DECL(i,j,k),ibase+ENUM_DENVAR+1)=rho
-               else
-                print *,"rho invalid: ",rho
-                stop
-               endif
+              else if ((material_conservation_form(im).eq.0).or. &
+                       (material_conservation_form(im).eq.2)) then
 
                if (is_rigid(im).eq.0) then
 
-                if (Eforce_non_conservative.ge.zero) then
-                 ! e=e^*-dt div(up)/rho
-                 internal_e=internal_e+Eforce_non_conservative
-                else if (Eforce_non_conservative.lt.zero) then
-                 internal_e=internal_e/ &
-                  (one-Eforce_non_conservative/internal_e)
+                 !de/dt=-dt p div(u)/rho
+                if (abs(Eforce_non_conservative).ge.zero) then
+                 internal_e= &
+                    internal_e*exp(Eforce_non_conservative/internal_e)
                 else
                  print *,"Eforce_non_conservative invalid: ", &
                    Eforce_non_conservative
@@ -13324,6 +13307,47 @@ stop
                 stop
                endif
  
+              else
+               print *,"material_conservation_form invalid ", &
+                 material_conservation_form
+               print *,"im=",im
+               print *,"fort_mac_to_cell"
+               stop
+              endif
+
+              if ((material_conservation_form(im).eq.1).or. &
+                  (material_conservation_form(im).eq.2)) then
+
+               !do nothing
+
+              else if (material_conservation_form(im).eq.0) then
+
+                !d rho/dt=-rho divu
+               if (abs(divu_cell_center).ge.zero) then
+                rho=rho*exp(-divu_cell_center) 
+               else
+                print *,"divu_cell_center invalid: ",divu_cell_center
+                stop
+               endif
+               if (rho.gt.zero) then
+                dendest(D_DECL(i,j,k),ibase+ENUM_DENVAR+1)=rho
+               else
+                print *,"rho invalid: ",rho
+                stop
+               endif
+
+               if (is_rigid(im).eq.0) then
+                !do nothing 
+               else if (is_rigid(im).eq.1) then
+                print *,"cannot be rigid and compressible"
+                print *,"im, is_rigid(im) ",im,is_rigid(im)
+                print *,"im,is_compressible_mat(im) ",im, &
+                        is_compressible_mat(im)
+               else
+                print *,"is_rigid(im) invalid: ",im,is_rigid(im)
+                stop
+               endif
+
               else
                print *,"material_conservation_form invalid ", &
                  material_conservation_form
