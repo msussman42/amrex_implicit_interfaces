@@ -177,7 +177,7 @@ ns.pressure_error_cutoff=10.0 10.0 0.0 0.0
 # 37=EOS_Sandusky_jwl
 # 14=EOS_air_rho2
 #ns.material_type=35 3 0 14
-ns.material_type=35 3 36 0  #Mie Gruneison
+ns.material_type=35 3 38 0  #Mie Gruneison adiabat
 #ns.material_type=35 37 0 0
 
 # FSI_flag for avaiable phase/material
