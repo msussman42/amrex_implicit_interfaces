@@ -21328,7 +21328,7 @@ end subroutine print_visual_descriptor
 
       call EOS_Mie_Gruneison_general_part1(rho, &
         local_pressure,local_soundsqr,im)
-      P=local_pressure+alpha*e0*exp(alpha*rho0*xhi)+quad_sum
+      P=local_pressure+alpha*e0*exp((alpha/rho0)*xhi)+quad_sum
       pressure=P
 
       if (pressure.gt.P_cav_mie_gruneisen) then
@@ -21341,7 +21341,7 @@ end subroutine print_visual_descriptor
       endif
 
       c_sq=local_soundsqr+ &
-        alpha*alpha*e0*rho0*exp(alpha*rho0*xhi)*d_xi_d_rho+ &
+        alpha*(alpha/rho0)*e0*exp((alpha/rho0)*xhi)*d_xi_d_rho+ &
         (alpha/rho0)*quad_sum*d_xi_d_rho+ &
         (alpha/rho0)*local_pressure*d_xi_d_rho
 

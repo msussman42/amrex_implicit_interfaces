@@ -26,7 +26,7 @@
       e0=477.0d4*T0
       Gamma0=1.16d0
       c0=4.570d+5
-      if (1.eq.0) then !tungsten
+      if (1.eq.1) then !tungsten
        rho0=17.6d0
        e0=134.0d4*T0
        Gamma0=1.43d0
@@ -185,7 +185,7 @@
       Gamma0=1.16d0
       c0=4.570d+5
       s=1.49d0
-      if (1.eq.0) then !tungsten
+      if (1.eq.1) then !tungsten
        rho0=17.6d0
        e0=134.0d4*T0
        Gamma0=1.43d0

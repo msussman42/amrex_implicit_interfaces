@@ -29,7 +29,7 @@
       e0=477.0d4*T0
       Gamma0=1.16d0
       c0=4.570d+5
-      if (1.eq.0) then !tungsten
+      if (1.eq.1) then !tungsten
        rho0=17.6d0
        e0=134.0d4*T0
        Gamma0=1.43d0
@@ -144,7 +144,7 @@
       rho0=7.850d0
       Gamma0=1.16d0
       c0=4.570d+5
-      if (1.eq.0) then !tungsten
+      if (1.eq.1) then !tungsten
        rho0=17.6d0
        Gamma0=1.43d0
        c0=4.030d+5
@@ -275,7 +275,7 @@
       e0=477.0d4*T0
       Gamma0=1.16d0
       c0=4.570d+5
-      if (1.eq.0) then !tungsten
+      if (1.eq.1) then !tungsten
        rho0=17.6d0
        e0=134.0d4*T0
        Gamma0=1.43d0
@@ -345,11 +345,11 @@
 
       call EOS_Mie_Gruneison_general_part1(rho, &
         local_pressure,local_soundsqr)
-      P=local_pressure+alpha*e0*exp(alpha*rho0*xhi)+quad_sum
+      P=local_pressure+alpha*e0*exp((alpha/rho0)*xhi)+quad_sum
       pressure=P
 
       c_sq=local_soundsqr+ &
-        alpha*alpha*e0*rho0*exp(alpha*rho0*xhi)*d_xi_d_rho+ &
+        alpha*(alpha/rho0)*e0*exp((alpha/rho0)*xhi)*d_xi_d_rho+ &
         (alpha/rho0)*quad_sum*d_xi_d_rho+ &
         (alpha/rho0)*local_pressure*d_xi_d_rho
 
@@ -378,7 +378,7 @@
       Gamma0=1.16d0
       c0=4.570d+5
       s=1.49d0
-      if (1.eq.0) then !tungsten
+      if (1.eq.1) then !tungsten
        rho0=17.6d0
        e0=134.0d4*T0
        Gamma0=1.43d0
