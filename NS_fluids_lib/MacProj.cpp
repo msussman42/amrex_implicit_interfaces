@@ -1749,13 +1749,25 @@ void NavierStokes::apply_div(
   amrex::Error("project_option invalid line 1689 MacProj.cpp");
  }
 
+ int Refine_Density_Type_local=-1;
+ if ((num_materials_compressible>=1)&&
+     (num_materials_compressible<=num_materials)) {
+  Refine_Density_Type_local=Refine_Density_Type;
+ } else if (num_materials_compressible==0) {
+  Refine_Density_Type_local=State_Type;
+ } else
+  amrex::Error("num_materials_compressble invalid");
+
+ MultiFab& Refine_Density_new=
+    get_new_data(Refine_Density_Type_local,project_slab_step+1);
+
  for (int data_dir=0;data_dir<AMREX_SPACEDIM;data_dir++) {
   if (localMF[FSI_GHOST_MAC_MF+data_dir]->nGrow()!=
       local_fsi_ghost_ngrow)
    amrex::Error("localMF[FSI_GHOST_MAC_MF+data_dir]->nGrow() bad");
   if (localMF[FSI_GHOST_MAC_MF+data_dir]->nComp()!=local_fsi_ghost_ncomp)
    amrex::Error("localMF[FSI_GHOST_MAC_MF+data_dir]->nComp() bad");
- }
+ } //data_dir
 
  const Real* dx = geom.CellSize();
 
@@ -1853,6 +1865,8 @@ void NavierStokes::apply_div(
 
   FArrayBox& cterm = (*localMF[ALPHACOEF_MF])[mfi];
 
+  FArrayBox& refinedennewfab=Refine_Density_new[mfi];
+
   FArrayBox& maskdivresfab = (*localMF[MASK_DIV_RESIDUAL_MF])[mfi];
   FArrayBox& maskresfab = (*localMF[MASK_RESIDUAL_MF])[mfi];
   FArrayBox& maskSEMfab = (*localMF[MASKSEM_MF])[mfi];
@@ -1949,6 +1963,9 @@ void NavierStokes::apply_div(
    ARLIM(cterm.loVect()),ARLIM(cterm.hiVect()), // veldest
    poldfab.dataPtr(),
    ARLIM(poldfab.loVect()),ARLIM(poldfab.hiVect()), // dendest
+   refinedennewfab.dataPtr(),
+   ARLIM(refinedennewfab.loVect()),
+   ARLIM(refinedennewfab.hiVect()),
    maskfab.dataPtr(), // 1=fine/fine  0=coarse/fine
    ARLIM(maskfab.loVect()),ARLIM(maskfab.hiVect()),
    maskcoef.dataPtr(), // 1=not covered  0=covered
@@ -2529,6 +2546,18 @@ void NavierStokes::getStateDIV(int idx_source,int scomp_src,
  if (localMF[VOLUME_MF]->boxArray()!=div_mask->boxArray())
   amrex::Error("div_mask boxarrays do not match");
 
+ int Refine_Density_Type_local=-1;
+ if ((num_materials_compressible>=1)&&
+     (num_materials_compressible<=num_materials)) {
+  Refine_Density_Type_local=Refine_Density_Type;
+ } else if (num_materials_compressible==0) {
+  Refine_Density_Type_local=State_Type;
+ } else
+  amrex::Error("num_materials_compressble invalid");
+
+ MultiFab& Refine_Density_new=
+    get_new_data(Refine_Density_Type_local,project_slab_step+1);
+
  const Real* dx = geom.CellSize();
 
  int nparts=im_solid_map.size();
@@ -2571,6 +2600,8 @@ void NavierStokes::getStateDIV(int idx_source,int scomp_src,
    FArrayBox& az = (*localMF[AREA_MF+AMREX_SPACEDIM-1])[mfi];
 
    FArrayBox& maskdivres = (*div_mask)[mfi];
+
+   FArrayBox& refinedennewfab=Refine_Density_new[mfi];
 
    FArrayBox& maskcoef = (*localMF[MASKCOEF_MF])[mfi];//1=not cov  0=cov
    FArrayBox& maskSEMfab = (*localMF[MASKSEM_MF])[mfi];
@@ -2644,6 +2675,9 @@ void NavierStokes::getStateDIV(int idx_source,int scomp_src,
     rhs.dataPtr(),ARLIM(rhs.loVect()),ARLIM(rhs.hiVect()),
     rhs.dataPtr(),ARLIM(rhs.loVect()),ARLIM(rhs.hiVect()), // veldest
     rhs.dataPtr(),ARLIM(rhs.loVect()),ARLIM(rhs.hiVect()), // dendest
+    refinedennewfab.dataPtr(),
+    ARLIM(refinedennewfab.loVect()),
+    ARLIM(refinedennewfab.hiVect()),
     maskcoef.dataPtr(),
     ARLIM(maskcoef.loVect()),ARLIM(maskcoef.hiVect()),
     maskcoef.dataPtr(), // 1=not covered  0=covered

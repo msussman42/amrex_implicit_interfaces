@@ -19815,6 +19815,18 @@ NavierStokes::SEM_scalar_advection(int init_fluxes,int source_term,
   if (S_new_test.nComp()!=nstate)
    amrex::Error("nstate invalid");
 
+  int Refine_Density_Type_local=-1;
+  if ((num_materials_compressible>=1)&&
+      (num_materials_compressible<=num_materials)) {
+   Refine_Density_Type_local=Refine_Density_Type;
+  } else if (num_materials_compressible==0) {
+   Refine_Density_Type_local=State_Type;
+  } else
+   amrex::Error("num_materials_compressble invalid");
+
+  MultiFab& Refine_Density_new=
+    get_new_data(Refine_Density_Type_local,project_slab_step+1);
+
   int bfact=parent->Space_blockingFactor(level);
   int bfact_c=bfact;
   int bfact_f=bfact;
@@ -20098,6 +20110,7 @@ NavierStokes::SEM_scalar_advection(int init_fluxes,int source_term,
 
      FArrayBox& velfab=(*localMF[VELADVECT_MF])[mfi];
      FArrayBox& denfab=(*localMF[DEN_RECON_MF])[mfi];
+     FArrayBox& refinedennewfab=Refine_Density_new[mfi];
 
      FArrayBox& solxfab=(*localMF[FSI_GHOST_MAC_MF])[mfi];
      FArrayBox& solyfab=(*localMF[FSI_GHOST_MAC_MF+1])[mfi];
@@ -20183,6 +20196,9 @@ NavierStokes::SEM_scalar_advection(int init_fluxes,int source_term,
       ARLIM(snewfab.loVect()),ARLIM(snewfab.hiVect()),
       snewfab.dataPtr(STATECOMP_STATES), // dendest
       ARLIM(snewfab.loVect()),ARLIM(snewfab.hiVect()),
+      refinedennewfab.dataPtr(),
+      ARLIM(refinedennewfab.loVect()),
+      ARLIM(refinedennewfab.hiVect()),
       maskfab.dataPtr(), // mask=1.0 fine/fine   0.0=coarse/fine
       ARLIM(maskfab.loVect()),ARLIM(maskfab.hiVect()),
       maskcoeffab.dataPtr(), // maskcoef: 1=not covered 0=covered

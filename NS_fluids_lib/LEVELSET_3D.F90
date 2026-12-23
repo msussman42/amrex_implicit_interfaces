@@ -4766,6 +4766,8 @@ stop
             endif
            else
             print *,"den_mat underflow"
+            print *,"den_mat= ",den_mat
+            print *,"fort_density_floor(im)=",fort_density_floor(im)
             stop
            endif
           else
@@ -11404,6 +11406,7 @@ stop
        rhs,DIMS(rhs), & ! destination for div(up) if SEM.
        veldest,DIMS(veldest), & !UMAC -> UCELL at t^{n+1}
        dendest,DIMS(dendest), &
+       refinedennew,DIMS(refinedennew), &  !fort_mac_to_cell
        mask,DIMS(mask), & ! 1=fine/fine  0=coarse/fine
        maskcoef,DIMS(maskcoef), & ! 1=not covered  0=covered
        maskSEM,DIMS(maskSEM), &
@@ -11478,6 +11481,7 @@ stop
       integer, INTENT(in) :: DIMDEC(rhs)
       integer, INTENT(in) :: DIMDEC(veldest)
       integer, INTENT(in) :: DIMDEC(dendest)
+      integer, INTENT(in) :: DIMDEC(refinedennew)
       integer, INTENT(in) :: DIMDEC(mask)
       integer, INTENT(in) :: DIMDEC(maskcoef)
       integer, INTENT(in) :: DIMDEC(maskSEM)
@@ -11532,6 +11536,9 @@ stop
       real(amrex_real), INTENT(inout), target :: &
               dendest(DIMV(dendest),ncomp_dendest)
       real(amrex_real), pointer :: dendest_ptr(D_DECL(:,:,:),:)
+      real(amrex_real), INTENT(inout), target :: &
+              refinedennew(DIMV(refinedennew),NUM_CELL_REFINE_DENSITY)
+      real(amrex_real), pointer :: refinedennew_ptr(D_DECL(:,:,:),:)
       real(amrex_real), INTENT(in), target :: mask(DIMV(mask))
       real(amrex_real), pointer :: mask_ptr(D_DECL(:,:,:))
       real(amrex_real), INTENT(in), target :: maskcoef(DIMV(maskcoef),1)
@@ -11574,8 +11581,10 @@ stop
       real(amrex_real) pres_cell_center
 
       real(amrex_real) KE_diff
+      real(amrex_real) refine_rho
 
       integer i,j,k
+      integer ifine,jfine,kfine,nfine,im_refine_density
       integer dir,side
       integer veldir
       integer im
@@ -11649,6 +11658,18 @@ stop
       rhs_ptr=>rhs
       veldest_ptr=>veldest
       dendest_ptr=>dendest
+
+      if ((num_materials_compressible.ge.1).and. &
+          (num_materials_compressible.le.num_materials)) then
+       refinedennew_ptr=>refinedennew
+      else if (num_materials_compressible.eq.0) then
+       refinedennew_ptr=>dendest
+      else
+       print *,"num_materials_compressible invalid:fort_mac_to_cell ", &
+           num_materials_compressible
+       stop
+      endif
+
       cterm_ptr=>cterm
       u_advect_ptr=>u_advect
       xface_ptr=>xface
@@ -12056,6 +12077,7 @@ stop
       call checkbound_array(fablo,fabhi,rhs_ptr,0,-1)
       call checkbound_array(fablo,fabhi,veldest_ptr,0,-1)
       call checkbound_array(fablo,fabhi,dendest_ptr,0,-1)
+      call checkbound_array(fablo,fabhi,refinedennew_ptr,0,-1)
       call checkbound_array1(fablo,fabhi,mask_ptr,1,-1)
       call checkbound_array(fablo,fabhi,maskcoef_ptr,1,-1)
 
@@ -13180,6 +13202,8 @@ stop
            !   min(num_FSI_outer_sweeps,NFSI_LIMIT)-1
           if (energyflag.eq.SUB_OP_THERMAL_DIVUP_OK) then 
 
+           im_refine_density=0
+
            do im=1,num_materials
 
             KE_diff=zero
@@ -13190,9 +13214,34 @@ stop
                half*veldest(D_DECL(i,j,k),velcomp)**2 !unp1
             enddo ! velcomp=1..sdim
 
+            if (is_compressible_mat(im).eq.1) then
+             im_refine_density=im_refine_density+1
+             if (fort_im_refine_density_map(im_refine_density).eq.im-1) then
+              !do nothing
+             else
+              print *,"fort_im_refine_density_map invalid ", &
+               im,im_refine_density,fort_im_refine_density_map
+              stop
+             endif
+            else if (is_compressible_mat(im).eq.0) then
+             !do nothing
+            else
+             print *,"is_compressible_mat invalid ", &
+               im,is_compressible_mat(im)
+             stop
+            endif
+
             if (LStest(im).ge.-DXMAX) then
 
              if (is_compressible_mat(im).eq.1) then
+
+              if (fort_im_refine_density_map(im_refine_density).eq.im-1) then
+               !do nothing
+              else
+               print *,"fort_im_refine_density_map invalid ", &
+                 im,im_refine_density,fort_im_refine_density_map
+               stop
+              endif
 
               imattype=fort_material_type(im)
 
@@ -13335,6 +13384,35 @@ stop
                 print *,"rho invalid: ",rho
                 stop
                endif
+
+               kfine=0
+#if (AMREX_SPACEDIM==3)
+               do kfine=0,1
+#endif
+               do jfine=0,1
+               do ifine=0,1
+                nfine=4*kfine+2*jfine+ifine+1
+                refine_rho=refinedennew(D_DECL(i,j,k), &
+                  (im_refine_density-1)*ENUM_NUM_REFINE_DENSITY_TYPE+nfine)
+                if (abs(divu_cell_center).ge.zero) then
+                 refine_rho=refine_rho*exp(-divu_cell_center) 
+                else
+                 print *,"divu_cell_center invalid: ",divu_cell_center
+                 stop
+                endif
+                if (refine_rho.gt.zero) then
+                 refinedennew(D_DECL(i,j,k), &
+                  (im_refine_density-1)*ENUM_NUM_REFINE_DENSITY_TYPE+nfine)= &
+                   refine_rho
+                else
+                 print *,"refine_rho invalid: ",refine_rho
+                 stop
+                endif
+               enddo !ifine
+               enddo !jfine
+#if (AMREX_SPACEDIM==3)
+               enddo !kfine
+#endif
 
                if (is_rigid(im).eq.0) then
                 !do nothing 

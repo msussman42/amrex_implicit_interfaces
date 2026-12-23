@@ -13819,6 +13819,7 @@ stop
       real(amrex_real) :: vel_clamped(SDIM)
       real(amrex_real) :: temperature_clamped
       real(amrex_real) :: local_temperature
+      real(amrex_real) :: local_refine_den
       integer :: prescribed_flag
 
       integer, parameter :: tessellate_source=TESSELLATE_FLUIDS
@@ -15290,9 +15291,20 @@ stop
                veldata(CISLCOMP_FTARGET+im)+multi_volume_fluid(im)
 
               ! TESSELLATE_FLUIDS
-              ! material volume from target (accepting) region
-              refine_vol_bucket(im)= &
-               refine_vol_bucket(im)+multi_volume_fluid(im)
+              if ((material_conservation_form(im).eq.1).or. &
+                  (material_conservation_form(im).eq.2)) then
+               ! material volume from target (accepting) region
+               refine_vol_bucket(im)= &
+                refine_vol_bucket(im)+multi_volume_fluid(im)
+              else if (material_conservation_form(im).eq.0) then
+               ! material volume from departure (donating) region
+               refine_vol_bucket(im)= &
+                refine_vol_bucket(im)+multi_volume_grid_fluid(im)
+              else
+               print *,"material_conservation_form invalid ", &
+                 material_conservation_form
+               stop
+              endif
 
               if (is_compressible_mat(im).eq.0) then
                !do nothing
@@ -15399,15 +15411,31 @@ stop
               im,im_refine_density,fort_im_refine_density_map
            stop
           endif
+
           if (refine_vol_bucket(im).gt.zero) then
+
+           local_refine_den=refine_den_bucket(im)/refine_vol_bucket(im)
+           if (local_refine_den.lt.density_floor(im)) then
+            local_refine_den=density_floor(im)
+           endif
+           if (density_ceiling(im).gt.zero) then
+            if (local_refine_den.gt.density_ceiling(im)) then
+             local_refine_den=density_ceiling(im)
+            endif
+           else
+            print *,"density_ceiling(im) invalid ",density_ceiling
+            stop
+           endif
            refinedennew(D_DECL(icrse,jcrse,kcrse), &
             (im_refine_density-1)*ENUM_NUM_REFINE_DENSITY_TYPE+nfine)= &
-             refine_den_bucket(im)/ &
-             refine_vol_bucket(im)
+             local_refine_den
+
           else if (refine_vol_bucket(im).eq.zero) then
+
            refinedennew(D_DECL(icrse,jcrse,kcrse), &
             (im_refine_density-1)*ENUM_NUM_REFINE_DENSITY_TYPE+nfine)= &
              fort_denconst(im) 
+
           else
            print *,"refine_vol_bucket invalid: "
            print *,"im_refine_density = ",im_refine_density

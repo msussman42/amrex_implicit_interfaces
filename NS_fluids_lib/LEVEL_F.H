@@ -431,6 +431,9 @@ namespace amrex{
         Real* rhs,AMREX_ARLIM_P(rhslo),AMREX_ARLIM_P(rhshi), 
         Real* veldest,AMREX_ARLIM_P(veldestlo),AMREX_ARLIM_P(veldesthi), 
         Real* dendest,AMREX_ARLIM_P(dendestlo),AMREX_ARLIM_P(dendesthi), 
+        Real* refinedennew,
+        AMREX_ARLIM_P(refinedennewlo),
+        AMREX_ARLIM_P(refinedennewhi), 
         Real* maskfine,
         AMREX_ARLIM_P(maskfinelo),AMREX_ARLIM_P(maskfinehi),//1=fine/fine
         Real* maskcov,
