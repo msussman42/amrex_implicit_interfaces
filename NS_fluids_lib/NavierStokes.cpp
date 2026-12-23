@@ -1817,14 +1817,18 @@ void fortran_parameters() {
   } else
    amrex::Error("NavierStokes::material_type invalid"); 
 
-  if (NavierStokes::material_type[im]==36) { //mie gruneisen
+  if ((NavierStokes::material_type[im]==36)||  //mie gruneisen
+      (NavierStokes::material_type[im]==38)) { //mie gruneisen ADIABAT
    Real p0=1.0e+6;
    Real d0=denconst_temp[im];
    Real c0=stiff_sound_speedtemp[im];
    Real s=mie_gruneisen_s_temp[im];
    Real Gamma0=stiffGAMMAtemp[im];
    if ((s>1.0)&&(c0>0.0)&&(d0>0.0)&&(Gamma0>0.0)) {
-    Real d_floor=-p0/(c0*c0)+d0;
+    // c0^2(d-d0)+p0=0.01*p0
+    // c0^2(d-d0)=-.99 p0
+    // d=d0-0.99 p0/c0^2
+    Real d_floor=-0.99*p0/(c0*c0)+d0;
     if (d_floor>0.0) {
      den_floor_temp[im]=d_floor;
     } else
@@ -1843,7 +1847,7 @@ void fortran_parameters() {
     } else
      amrex::Error("d_ceiling too small");
    } else
-    amrex::Error("parameter bust material_type==36");
+    amrex::Error("parameter bust material_type==36 or 38");
   } else if ((NavierStokes::material_type[im]>=0)&&
              (NavierStokes::material_type[im]<=999)) {
    //do nothing
@@ -4361,14 +4365,18 @@ NavierStokes::read_params ()
      } else
       amrex::Error("NavierStokes::material_type invalid"); 
 
-     if (material_type[i]==36) { //mie gruneisen
+     if ((material_type[i]==36)||  //mie gruneisen
+         (material_type[i]==38)) { //mie gruneisen ADIABAT
       Real p0=1.0e+6;
       Real d0=denconst[i];
       Real c0=stiff_sound_speed[i];
       Real s=mie_gruneisen_s[i];
       Real Gamma0=stiffGAMMA[i];
       if ((s>1.0)&&(c0>0.0)&&(d0>0.0)) {
-       Real d_floor=-p0/(c0*c0)+d0;
+       // c0^2(d-d0)+p0=0.01*p0
+       // c0^2(d-d0)=-.99 p0
+       // d=d0-0.99 p0/c0^2
+       Real d_floor=-0.99*p0/(c0*c0)+d0;
        if (d_floor>0.0) {
         density_floor[i]=d_floor;
        } else
@@ -4387,7 +4395,7 @@ NavierStokes::read_params ()
        } else
         amrex::Error("d_ceiling too small");
       } else
-       amrex::Error("parameter bust material_type==36");
+       amrex::Error("parameter bust material_type==36 or 38");
      } else if ((material_type[i]>=0)&&
                 (material_type[i]<=999)) {
       //do nothing
