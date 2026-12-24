@@ -3,7 +3,8 @@
       IMPLICIT NONE
 
       integer, PARAMETER :: firstline=0
-      integer, PARAMETER :: lastline=100852
+      !one less than number of lines in the file
+      integer, PARAMETER :: lastline=47549 
       integer, PARAMETER :: modify_type=2
       Real*8, PARAMETER :: x_increment=0.0d0
       Real*8, PARAMETER :: y_increment=-0.06d0
@@ -47,7 +48,8 @@
         vol_freeze=base_vol-ydata
         yplot=vol_freeze/(local_pi*radcyl*radcyl)
        else if (modify_type.eq.2) then
-        base_vol=0.0452339436
+!       base_vol=0.0452339436
+        base_vol=0.0452376626
         radblob=0.125d0
         radcyl=4.0d0*radblob
         vol_freeze=ydata-base_vol

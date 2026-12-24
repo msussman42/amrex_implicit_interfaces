@@ -373,6 +373,8 @@ c        xcfd_offset=0.19d0-xcalibrate
         tnucleate_start=264.0d0 
         tnucleate_end=254.0d0 
        else
+         !nucleate immediately at start up since tdrop=initial drop
+         !temp.
         max_iter_tnucleate=1
         tnucleate_start=tdrop 
         tnucleate_end=tdrop
@@ -403,7 +405,7 @@ c        xcfd_offset=0.19d0-xcalibrate
          xgap_end=10*xhi/128.0
         else
          max_iter_xgap=1
-         xgap_start=0.00977d0
+         xgap_start=0.00977d0 !radblob6 in the inputs file
          xgap_end=xgap_start
         endif
 
