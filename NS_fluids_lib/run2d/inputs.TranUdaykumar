@@ -136,8 +136,7 @@ mac.mac_abs_tol    = 1.0e-12
 # 2=never take sound speed into account
 # 0=take sound speed into account at t=0 only if compressible material
 # liquid,backing plate (primary), biofilm (secondary), steel ball (last)
-#ns.shock_timestep=2 2 2 2 #INCOMPRESSIBLE
-ns.shock_timestep=2 1 1 #COMPRESSIBLE
+ns.shock_timestep=2 1 1 
 ns.cfl            = 0.5    # cfl number for hyperbolic system
 ns.init_shrink    = 0.2      # scale back initial timestep
 ns.change_max=1.01    # scale back initial timestep
@@ -190,6 +189,8 @@ ns.adv_dir=2 # adv_dir=1,2,3
 #1PA=10 dynes/cm^2
 ns.viscconst=0.01 0.01 0.01 0.01
 ns.tempconst=293.0 293.0 293.0 293.0
+ns.tempcutoff=292.9 292.9 292.9 292.9 #temperature floor
+ns.tempcutoffmax=300.0 300.0 300.0 300.0 #temperature ceiling
 ns.pressure_error_cutoff=0.0 0.0 0.0 0.0
 # 2 = adiabatic JWL 3=non-adiabatic JWL
 #For TranUdaykumar problem:
@@ -201,8 +202,9 @@ ns.pressure_error_cutoff=0.0 0.0 0.0 0.0
 # yblob-half*radblob3,yblob+half*radblob3,dist)
 # liquid,backing plate (primary), biofilm (secondary), steel ball (last)
 # material_type=1 EOS_tait
-#ns.material_type=0 0 0 0 #INCOMPRESSIBLE
-ns.material_type=0 38 38 38 #COMPRESSIBLE
+# material_type=14 EOS_air_rho2
+# material_type=38 EOS_Mie_GruneisonADIABAT
+ns.material_type=14 38 38 38 
 ns.material_conservation_form=0 0 0
 # FSI_flag for avaiable phase/material
 # 0 fluid (default)
@@ -249,8 +251,7 @@ ns.polymer_factor=0.0 0.0 0.0 0.0 #1/L BIOFILM
 #ns.viscoelastic_model=0 0 7 7 #BIOFILM ELASTIC BALL
 #ns.viscoelastic_model=0 0 0 #INELASTIC BALL
 #ns.viscoelastic_model=0 0 7 #ELASTIC BALL
-ns.viscoelastic_model=0 3 3 #COMPRESSIBLE
-#ns.viscoelastic_model=0 7 7 #INCOMPRESSIBLE
+ns.viscoelastic_model=0 3 3 
 
 #fluid, steel, tungsten, biofilm "base_yield_stress"
 ns.yield_stress=0.0 1.50e+10 1.51e+10
@@ -258,14 +259,11 @@ ns.mechanical_to_thermal=0.0 0.9 0.9 #softening
 #ns.mechanical_to_thermal=0.0 0.0 0.0 #no softening
 
 #fluid, steel, tungsten, biofilm
-ns.yield_temperature=1.0e+10 1777.0 1723.0 1.0e+10 #COMPRESSIBLE
-#ns.yield_temperature=1.0e+10 1.0e+10 1.0e+10 1.0e+10 #INCOMPRESSIBLE
+ns.yield_temperature=1.0e+10 1777.0 1723.0 1.0e+10 
 ns.yield_alpha=1.2 1.17 1.0 1.2 #softening
 #ns.yield_alpha=1.2 1.0e+10 1.0e+10 1.2 #no softening
-ns.yield_n=1.0 0.22 0.12 1.0 #COMPRESSIBLE
-#ns.yield_n=1.0 1.0 1.0 1.0 #INCOMPRESSIBLE
-ns.yield_m=20.0 340.0 68.0 20.0 #COMPRESSIBLE not used.
-#ns.yield_m=20.0 20.0 20.0 20.0 #INCOMPRESSIBLE not used.
+ns.yield_n=1.0 0.22 0.12 1.0 
+ns.yield_m=20.0 340.0 68.0 20.0 #not used.
 ns.ref_plastic_strain=0.001 0.001 0.0001 0.001
 ns.ref_plastic_strain_dot=1.0 1.0 1.0 1.0
 ns.Johnson_Cook_C=0.0 0.003 0.016 0.0 #softening
@@ -290,8 +288,8 @@ ns.ns_tiling=false
 ns.lax_friedrichs=0.0 1.0 1.0 1.0
 ns.lax_friedrichs_energy=0.0 0.0 0.0 0.0
 ns.heatviscconst=2400.0 38.0e+5 75.0e+5
-#ns.include_viscous_heating=1 # grad u : tau COMPRESSIBLE
-ns.include_viscous_heating=0 # grad u : tau INCOMPRESSIBLE
+#ns.include_viscous_heating=1 # grad u : tau 
+ns.include_viscous_heating=0 # grad u : tau 
 #tank=520x1200x520 mm=52x120x52 cm^3
 #base tank added pressure=
 # (rho)(volume)g/(cross sectional area)=
@@ -301,6 +299,8 @@ ns.include_viscous_heating=0 # grad u : tau INCOMPRESSIBLE
 #ns.denconst=1.000003 1.0 1.0 7.8 #BIOFILM
 #gas,Steel backing plate, and Tungsten rod
 ns.denconst=0.001 7.850 17.600 
+ns.density_floor=0.0001 7.8499953 17.599994
+ns.density_ceiling=0.01 18.000862 36.061538
 ns.xblob=0.0
 
 #ns.yblob=5000.0

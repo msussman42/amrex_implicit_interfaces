@@ -23797,7 +23797,13 @@ end subroutine print_visual_descriptor
       real(amrex_real) cp,cv,R,pressure_adjust,preshydro,rhohydro
       real(amrex_real) xpos(SDIM)
       integer, PARAMETER :: from_boundary_hydrostatic=0
-
+ 
+       !cgs units
+       !R_AIR_PARMS
+       !CV_AIR_PARMS
+       !cp-cv=R
+       !gamma=cp/cv
+       !omega=gamma-1
       call air_parms(R,cp,cv,gamma_constant,omega) 
       if (rho.gt.zero) then
        ! do nothing
@@ -23842,6 +23848,11 @@ end subroutine print_visual_descriptor
 
        ! first material uses "EOS_tait_rhohydro" ?
       if (fort_material_type(1).eq.13) then
+       if (im.eq.1) then
+        print *,"parameter conflict, fort_material_type= ", &
+         fort_material_type
+        stop
+       endif
        if (SDIM.eq.2) then
         xpos(SDIM)=yblob
        else if (SDIM.eq.3) then
@@ -23877,35 +23888,46 @@ end subroutine print_visual_descriptor
       integer, PARAMETER :: from_boundary_hydrostatic=0
 
       RHOI=fort_denconst(im)
-      call general_hydrostatic_pressure(PI)
+      call general_hydrostatic_pressure(PI) !PI=1.0d+6
     
+       !cgs units
+       !R_AIR_PARMS
+       !CV_AIR_PARMS
+       !cp-cv=R
+       !gamma=cp/cv
+       !omega=gamma-1
       call air_parms(R,cp,cv,gamma_constant,omega)
       if (RHOI.gt.zero) then
        !do nothing
       else
-       print *,"RHOI invalid"
+       print *,"RHOI invalid ",RHOI
        stop
       endif
       if (rho.gt.zero) then
        !do nothing
       else
-       print *,"density negative"
+       print *,"density negative ",rho
        stop
       endif
       if (cv.gt.zero) then
        !do nothing
       else
-       print *,"cv error"
+       print *,"cv error ",cv
        stop
       endif
       if (cp.gt.zero) then
        !do nothing
       else
-       print *,"cp error"
+       print *,"cp error ",cp
        stop
       endif
       gamma_constant=cp/cv
       if (fort_material_type(1).eq.13) then
+       if (im.eq.1) then
+        print *,"parameter conflict, fort_material_type= ", &
+         fort_material_type
+        stop
+       endif
        if (SDIM.eq.2) then
         xpos(SDIM)=yblob
        else if (SDIM.eq.3) then
@@ -23994,35 +24016,46 @@ end subroutine print_visual_descriptor
       real(amrex_real) xpos(SDIM)
       integer, PARAMETER :: from_boundary_hydrostatic=0
 
+       !cgs units
+       !R_AIR_PARMS
+       !CV_AIR_PARMS
+       !cp-cv=R
+       !gamma=cp/cv
+       !omega=gamma-1
       call air_parms(R,cp,cv,gamma_constant,omega)
     
       if (rho.gt.zero) then
        !do nothing
       else
-       print *,"density negative"
+       print *,"density negative ",rho
        stop
       endif
       if (internal_energy.gt.zero) then
        !do nothing
       else
-       print *,"internal energy cannot be <=0"
+       print *,"internal energy cannot be <=0 ",internal_energy
        stop
       endif
       if (cv.gt.zero) then
        !do nothing
       else
-       print *,"cv error"
+       print *,"cv error ",cv
        stop
       endif
       if (cp.gt.zero) then 
        !do nothing
       else
-       print *,"cp error"
+       print *,"cp error ",cp
        stop
       endif
       pressure_adjust=omega*fort_denconst(im)* &
          cv*fort_tempconst(im)
       if (fort_material_type(1).eq.13) then
+       if (im.eq.1) then
+        print *,"parameter conflict, fort_material_type= ", &
+         fort_material_type
+        stop
+       endif
        if (SDIM.eq.2) then
         xpos(SDIM)=yblob
        else if (SDIM.eq.3) then
@@ -24054,6 +24087,12 @@ end subroutine print_visual_descriptor
       real(amrex_real) gamma_constant
       real(amrex_real) cp,cv,R,omega
 
+       !cgs units
+       !R_AIR_PARMS
+       !CV_AIR_PARMS
+       !cp-cv=R
+       !gamma=cp/cv
+       !omega=gamma-1
       call air_parms(R,cp,cv,gamma_constant,omega)
     
       if (rho.gt.zero) then
@@ -24098,6 +24137,12 @@ end subroutine print_visual_descriptor
       real(amrex_real) gamma_constant
       real(amrex_real) cp,cv,R,omega
 
+       !cgs units
+       !R_AIR_PARMS
+       !CV_AIR_PARMS
+       !cp-cv=R
+       !gamma=cp/cv
+       !omega=gamma-1
       call air_parms(R,cp,cv,gamma_constant,omega)
     
       if (rho.gt.zero) then
