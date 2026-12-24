@@ -6354,9 +6354,9 @@ NavierStokes::read_params ()
       std::cout << "tempconst i=" << i << " " << tempconst[i] << '\n';
       std::cout << "initial_temperature i=" << i << " " << 
         initial_temperature[i] << '\n';
-      std::cout << "tempcutoff(temperature_floor) i=" << i << " " << 
+      std::cout << "tempcutoff aka temperature_floor i=" << i << " " << 
 	      tempcutoff[i] << '\n';
-      std::cout << "tempcutoffmax(temperature_ceiling) i=" << i << " " << 
+      std::cout << "tempcutoffmax aka temperature_ceiling i=" << i << " " << 
 	      tempcutoffmax[i] << '\n';
       std::cout << "DrhoDT i=" << i << " " << DrhoDT[i] << '\n';
       std::cout << "override_density i=" << i << " " << 
