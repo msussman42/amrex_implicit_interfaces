@@ -705,8 +705,8 @@ stop
         ccDrhoDT, &
         cctempconst, &
         ccinitial_temperature, &
-        cctempcutoff, &
-        cctempcutoffmax, &
+        cctempcutoff, & !temperature_floor
+        cctempcutoffmax, & !temperature_ceiling
         ccstiffPINF, &
         ccR_Palmore_Desjardins, &
         ccstiffCP, &
@@ -2214,8 +2214,10 @@ stop
         print *,"im,DrhoDT ",im,fort_DrhoDT(im)
         print *,"im,temp ",im,fort_tempconst(im)
         print *,"im,initial_temp ",im,fort_initial_temperature(im)
-        print *,"im,tempcutoff ",im,fort_tempcutoff(im)
-        print *,"im,tempcutoffmax ",im,fort_tempcutoffmax(im)
+        print *,"im,tempcutoff(temperature_floor) ", &
+                im,fort_tempcutoff(im)
+        print *,"im,tempcutoffmax(temperature_ceiling) ", &
+                im,fort_tempcutoffmax(im)
         print *,"im,stiffPINF ",im,fort_stiffPINF(im)
         print *,"im,stiffCP ",im,fort_stiffCP(im)
         print *,"im,stiffCV ",im,fort_stiffCV(im)

@@ -2317,8 +2317,8 @@ protected:
     static Real temperature_source;
     static Vector<Real> temperature_source_cen;
     static Vector<Real> temperature_source_rad;
-    static Vector<Real> tempcutoff;
-    static Vector<Real> tempcutoffmax;
+    static Vector<Real> tempcutoff; //temperature_floor def=1.0e-8
+    static Vector<Real> tempcutoffmax; //temperature_ceiling def=1.0e+30
     static Vector<Real> tempconst;
     static Vector<Real> initial_temperature;
     static Real initial_temperature_diffuse_duration; // def=0.0

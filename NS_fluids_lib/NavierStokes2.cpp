@@ -2183,7 +2183,7 @@ void NavierStokes::init_divup_cell_vel_cell(
  } else if (num_materials_compressible==0) {
   Refine_Density_Type_local=State_Type;
  } else
-  amrex::Error("num_materials_compressble invalid");
+  amrex::Error("num_materials_compressible invalid");
 
  MultiFab& Refine_Density_new=
     get_new_data(Refine_Density_Type_local,project_slab_step+1);
@@ -3672,7 +3672,7 @@ void NavierStokes::VELMAC_TO_CELL(int dest_idx) {
  } else if (num_materials_compressible==0) {
   Refine_Density_Type_local=State_Type;
  } else
-  amrex::Error("num_materials_compressble invalid");
+  amrex::Error("num_materials_compressible invalid");
 
  MultiFab& Refine_Density_new=
     get_new_data(Refine_Density_Type_local,project_slab_step+1);
@@ -5321,7 +5321,7 @@ void NavierStokes::make_physics_varsALL(int project_option,
   } else if (num_materials_compressible==0) {
    //do nothing
   } else
-   amrex::Error("num_materials_compressble invalid");
+   amrex::Error("num_materials_compressible invalid");
  } // for (int ilev=finest_level;ilev>=level;ilev--)
 
  for (int ilev=finest_level;ilev>=level;ilev--) {
@@ -5588,7 +5588,7 @@ void NavierStokes::make_physics_vars(int project_option,
  } else if (num_materials_compressible==0) {
   REFINE_DENSITY_RECON_MF_local=DEN_RECON_MF;
  } else
-  amrex::Error("num_materials_compressble invalid");
+  amrex::Error("num_materials_compressible invalid");
 
  for (int dir=0;dir<AMREX_SPACEDIM;dir++) {
   new_localMF(AMRSYNC_VEL_MF+dir,1,0,dir);
@@ -7050,7 +7050,7 @@ void NavierStokes::prescribe_solid_geometry(Real time,int output_slab,
  } else if (num_materials_compressible==0) {
   Refine_Density_Type_local=State_Type;
  } else
-  amrex::Error("num_materials_compressble invalid");
+  amrex::Error("num_materials_compressible invalid");
 
  MultiFab& Refine_Density_new=
     get_new_data(Refine_Density_Type_local,output_slab);

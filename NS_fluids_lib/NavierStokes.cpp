@@ -856,8 +856,8 @@ int NavierStokes::pressure_error_flag=0;
 
 Vector<Real> NavierStokes::temperature_error_cutoff;
 
-Vector<Real> NavierStokes::tempcutoff;
-Vector<Real> NavierStokes::tempcutoffmax;
+Vector<Real> NavierStokes::tempcutoff; //temperature_floor def=1.0e-8
+Vector<Real> NavierStokes::tempcutoffmax; //temperature_ceiling def=1.0e+30
 Vector<Real> NavierStokes::tempconst;
 Vector<Real> NavierStokes::initial_temperature;
 Real NavierStokes::initial_temperature_diffuse_duration=0.0;
@@ -1588,8 +1588,8 @@ void fortran_parameters() {
  //Du/Dt=-grad (p-rho0 g dot z)/rho0 - g DrhoDT (T-T0) 
  //DrhoDT has units of 1/(Degrees Kelvin)
  Vector<Real> DrhoDTtemp(NavierStokes::num_materials);
- Vector<Real> tempcutofftemp(NavierStokes::num_materials);
- Vector<Real> tempcutoffmaxtemp(NavierStokes::num_materials);
+ Vector<Real> tempcutofftemp(NavierStokes::num_materials); //temperature_floor
+ Vector<Real> tempcutoffmaxtemp(NavierStokes::num_materials); //ceiling
  Vector<Real> tempconst_temp(NavierStokes::num_materials);
  Vector<Real> initial_temperature_temp(NavierStokes::num_materials);
  Vector<Real> viscconst_temp(NavierStokes::num_materials);
@@ -1707,8 +1707,8 @@ void fortran_parameters() {
   yield_temperaturetemp[im]=1777.0;
 
   DrhoDTtemp[im]=0.0;
-  tempcutofftemp[im]=CPP_EPS_8_6;
-  tempcutoffmaxtemp[im]=1.0e+30;
+  tempcutofftemp[im]=CPP_EPS_8_6; //temperature_floor
+  tempcutoffmaxtemp[im]=1.0e+30;  //temperature_ceiling
   NavierStokes::FSI_flag[im]=FSI_FLUID;
 
   Carreau_alpha_temp[im]=1.0;
@@ -1750,7 +1750,9 @@ void fortran_parameters() {
  int num_local_aux_grids_temp=NavierStokes::num_local_aux_grids;
  pp.queryAdd("num_local_aux_grids",num_local_aux_grids_temp);
 
+  //temperature_floor
  pp.queryAdd("tempcutoff",tempcutofftemp,NavierStokes::num_materials);
+  //temperature_ceiling
  pp.queryAdd("tempcutoffmax",tempcutoffmaxtemp,NavierStokes::num_materials);
 
  pp.getarr("tempconst",tempconst_temp,0,NavierStokes::num_materials);
@@ -2333,8 +2335,8 @@ void fortran_parameters() {
   DrhoDTtemp.dataPtr(),
   tempconst_temp.dataPtr(),
   initial_temperature_temp.dataPtr(),
-  tempcutofftemp.dataPtr(),
-  tempcutoffmaxtemp.dataPtr(),
+  tempcutofftemp.dataPtr(), //temperature_floor
+  tempcutoffmaxtemp.dataPtr(), //temperature_ceiling
   stiffPINFtemp.dataPtr(),
   &NavierStokes::R_Palmore_Desjardins,
   stiffCPtemp.dataPtr(),
@@ -4013,8 +4015,8 @@ NavierStokes::read_params ()
 
     tempconst.resize(num_materials);
     initial_temperature.resize(num_materials);
-    tempcutoff.resize(num_materials);
-    tempcutoffmax.resize(num_materials);
+    tempcutoff.resize(num_materials); //temperature_floor
+    tempcutoffmax.resize(num_materials); //temperature_ceiling
     repair_mass.resize(num_materials);
     lax_friedrichs.resize(num_materials);
     lax_friedrichs_energy.resize(num_materials);
@@ -4322,15 +4324,15 @@ NavierStokes::read_params ()
      yield_alpha[i]=1.17;
      yield_temperature[i]=1777.0;
 
-     tempcutoff[i]=CPP_EPS_8_6;
-     tempcutoffmax[i]=1.0e+30;
+     tempcutoff[i]=CPP_EPS_8_6; //temperature_floor
+     tempcutoffmax[i]=1.0e+30; //temperature_ceiling
      DrhoDT[i]=0.0;
      override_density[i]=0;
      temperature_error_cutoff[i]=0.0;
     }
 
-    pp.queryAdd("tempcutoff",tempcutoff,num_materials);
-    pp.queryAdd("tempcutoffmax",tempcutoffmax,num_materials);
+    pp.queryAdd("tempcutoff",tempcutoff,num_materials);//temperature_floor
+    pp.queryAdd("tempcutoffmax",tempcutoffmax,num_materials);//ceiling
 
     pp.queryAdd("stiffPINF",stiffPINF,num_materials);
     pp.queryAdd("stiffCP",stiffCP,num_materials);
@@ -6352,8 +6354,10 @@ NavierStokes::read_params ()
       std::cout << "tempconst i=" << i << " " << tempconst[i] << '\n';
       std::cout << "initial_temperature i=" << i << " " << 
         initial_temperature[i] << '\n';
-      std::cout << "tempcutoff i=" << i << " " << tempcutoff[i] << '\n';
-      std::cout << "tempcutoffmax i=" << i << " " << tempcutoffmax[i] << '\n';
+      std::cout << "tempcutoff(temperature_floor) i=" << i << " " << 
+	      tempcutoff[i] << '\n';
+      std::cout << "tempcutoffmax(temperature_ceiling) i=" << i << " " << 
+	      tempcutoffmax[i] << '\n';
       std::cout << "DrhoDT i=" << i << " " << DrhoDT[i] << '\n';
       std::cout << "override_density i=" << i << " " << 
          override_density[i] << '\n';
@@ -10887,7 +10891,7 @@ NavierStokes::initData () {
  } else if (num_materials_compressible==0) {
   Refine_Density_Type_local=State_Type;
  } else
-  amrex::Error("num_materials_compressble invalid");
+  amrex::Error("num_materials_compressible invalid");
 
  MultiFab& Refine_Density_new=
 	 get_new_data(Refine_Density_Type_local,project_slab_step+1);
@@ -19822,7 +19826,7 @@ NavierStokes::SEM_scalar_advection(int init_fluxes,int source_term,
   } else if (num_materials_compressible==0) {
    Refine_Density_Type_local=State_Type;
   } else
-   amrex::Error("num_materials_compressble invalid");
+   amrex::Error("num_materials_compressible invalid");
 
   MultiFab& Refine_Density_new=
     get_new_data(Refine_Density_Type_local,project_slab_step+1);
@@ -20605,7 +20609,7 @@ NavierStokes::split_scalar_advection() {
   Refine_Density_Type_local=State_Type;
   REFINE_DENSITY_RECON_MF_local=DEN_RECON_MF;
  } else
-  amrex::Error("num_materials_compressble invalid");
+  amrex::Error("num_materials_compressible invalid");
 
  MultiFab& Refine_Density_new=
     get_new_data(Refine_Density_Type_local,project_slab_step+1);
@@ -20751,7 +20755,7 @@ NavierStokes::split_scalar_advection() {
   } else if (num_materials_compressible==0) {
    //do nothing
   } else
-   amrex::Error("num_materials_compressble invalid");
+   amrex::Error("num_materials_compressible invalid");
 
   // the pressure from before will be copied to the new pressure.
   getState_localMF(VELADVECT_MF,ngrow,

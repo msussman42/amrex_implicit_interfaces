@@ -15945,7 +15945,7 @@ stop
           else if (no_material_flag.eq.0) then
            if (is_rigid(im).eq.1) then
             if (fort_material_type(im).ne.999) then
-             print *,"fort_material_type(im).ne.999"
+             print *,"fort_material_type(im).ne.999 ",fort_material_type
              stop
             endif
 
@@ -15978,10 +15978,10 @@ stop
              stop
             endif
 
-            if (ETcore.lt.fort_tempcutoff(im)) then
+            if (ETcore.lt.fort_tempcutoff(im)) then !temperature_floor
              ETcore=fort_tempcutoff(im)
             endif
-            if (ETcore.gt.fort_tempcutoffmax(im)) then
+            if (ETcore.gt.fort_tempcutoffmax(im)) then !temperature_ceiling
              ETcore=fort_tempcutoffmax(im)
             endif
 
@@ -16066,7 +16066,7 @@ stop
                 ETcore,local_internal,fort_material_type(im),im) 
 
               else if (local_internal.le.zero) then
-               ETcore=fort_tempcutoff(im)
+               ETcore=fort_tempcutoff(im) !temperature_floor
               else
                print *,"local_internal invalid:",im,local_internal
                stop
@@ -16085,10 +16085,10 @@ stop
              stop
             endif
 
-            if (ETcore.lt.fort_tempcutoff(im)) then
+            if (ETcore.lt.fort_tempcutoff(im)) then!temperature_floor
              ETcore=fort_tempcutoff(im)
             endif
-            if (ETcore.gt.fort_tempcutoffmax(im)) then
+            if (ETcore.gt.fort_tempcutoffmax(im)) then !temperature_ceiling
              ETcore=fort_tempcutoffmax(im)
             endif
             if (ETcore.gt.zero) then
@@ -18505,10 +18505,10 @@ stop
              stop
             endif
 
-            if (ETcore.lt.fort_tempcutoff(im)) then
+            if (ETcore.lt.fort_tempcutoff(im)) then !temperature_floor
              ETcore=fort_tempcutoff(im)
             endif
-            if (ETcore.gt.fort_tempcutoffmax(im)) then
+            if (ETcore.gt.fort_tempcutoffmax(im)) then !temperature_ceiling
              ETcore=fort_tempcutoffmax(im)
             endif
 
@@ -18557,10 +18557,10 @@ stop
              stop
             endif
 
-            if (ETcore.lt.fort_tempcutoff(im)) then
+            if (ETcore.lt.fort_tempcutoff(im)) then !temperature_floor
              ETcore=fort_tempcutoff(im)
             endif
-            if (ETcore.gt.fort_tempcutoffmax(im)) then
+            if (ETcore.gt.fort_tempcutoffmax(im)) then !temperature_ceiling
              ETcore=fort_tempcutoffmax(im)
             endif
             if (ETcore.gt.zero) then

@@ -1756,7 +1756,7 @@ void NavierStokes::apply_div(
  } else if (num_materials_compressible==0) {
   Refine_Density_Type_local=State_Type;
  } else
-  amrex::Error("num_materials_compressble invalid");
+  amrex::Error("num_materials_compressible invalid");
 
  MultiFab& Refine_Density_new=
     get_new_data(Refine_Density_Type_local,project_slab_step+1);
@@ -2553,7 +2553,7 @@ void NavierStokes::getStateDIV(int idx_source,int scomp_src,
  } else if (num_materials_compressible==0) {
   Refine_Density_Type_local=State_Type;
  } else
-  amrex::Error("num_materials_compressble invalid");
+  amrex::Error("num_materials_compressible invalid");
 
  MultiFab& Refine_Density_new=
     get_new_data(Refine_Density_Type_local,project_slab_step+1);

@@ -12762,7 +12762,7 @@ void NavierStokes::multiphase_project(int project_option) {
     } else if (num_materials_compressible==0) {
      //do nothing
     } else
-     amrex::Error("num_materials_compressble invalid");
+     amrex::Error("num_materials_compressible invalid");
 
    } // for (int ilev=finest_level;ilev>=level;ilev--) 
 
