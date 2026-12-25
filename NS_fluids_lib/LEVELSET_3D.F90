@@ -13374,6 +13374,12 @@ stop
                 !d rho/dt=-rho divu
                if (abs(divu_cell_center).ge.zero) then
                 rho=rho*exp(-divu_cell_center) 
+                if (rho.lt.fort_density_floor(im)) then
+                 rho=fort_density_floor(im)
+                endif
+                if (rho.gt.fort_density_ceiling(im)) then
+                 rho=fort_density_ceiling(im)
+                endif
                else
                 print *,"divu_cell_center invalid: ",divu_cell_center
                 stop
@@ -13396,6 +13402,12 @@ stop
                   (im_refine_density-1)*ENUM_NUM_REFINE_DENSITY_TYPE+nfine)
                 if (abs(divu_cell_center).ge.zero) then
                  refine_rho=refine_rho*exp(-divu_cell_center) 
+                 if (refine_rho.lt.fort_density_floor(im)) then
+                  refine_rho=fort_density_floor(im)
+                 endif
+                 if (refine_rho.gt.fort_density_ceiling(im)) then
+                  refine_rho=fort_density_ceiling(im)
+                 endif
                 else
                  print *,"divu_cell_center invalid: ",divu_cell_center
                  stop
@@ -13448,6 +13460,12 @@ stop
               endif
 
               if (NEW_TEMPERATURE.gt.zero) then
+               if (NEW_TEMPERATURE.lt.fort_tempcutoff(im)) then
+                NEW_TEMPERATURE=fort_tempcutoff(im) !temperature_floor
+               endif
+               if (NEW_TEMPERATURE.gt.fort_tempcutoffmax(im)) then
+                NEW_TEMPERATURE=fort_tempcutoffmax(im) !temperature_ceiling
+               endif
                dendest(D_DECL(i,j,k),ibase+ENUM_TEMPERATUREVAR+1)= &
                        NEW_TEMPERATURE
               else

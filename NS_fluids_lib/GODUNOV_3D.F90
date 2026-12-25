@@ -13994,6 +13994,9 @@ stop
         stop
        endif
 
+       call sanity_check_relative_error(density_floor(im), &
+        fort_density_floor(im))
+
        if ((density_floor(im).ge.zero).and. &
            (density_floor(im).lt.fort_denconst(im))) then
         !do nothing
@@ -14002,6 +14005,10 @@ stop
         print *,"fort_denconst: ",im,fort_denconst(im);
         stop
        endif
+
+       call sanity_check_relative_error(density_ceiling(im), &
+        fort_density_ceiling(im))
+
        if ((density_ceiling(im).gt.zero).and. &
            (density_ceiling(im).ge.fort_denconst(im))) then
         !do nothing

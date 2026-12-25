@@ -128,7 +128,8 @@ amr.restart         = check_dump_stop
 # ------------------  INPUTS TO PHYSICS CLASS -------------------
 ns.dt_cutoff      = 1.0e-11  # level 0 timestep below which we halt
 
-ns.projection_pressure_scale=1.0e+10
+#ns.projection_pressure_scale=1.0e+10
+ns.projection_pressure_scale=1.0
 
 mac.mac_abs_tol    = 1.0e-12
 
