@@ -23,8 +23,7 @@
 #  freezing time=76.0, 70.0, 78.0
 max_step  = 999999   # maximum timestep 
 stop_time=10000.0
-#max_cpu_time=180.0
-max_cpu_time=12600.0
+#max_cpu_time=12600.0
 
 # ------------------  INPUTS TO CLASS AMR ---------------------
 geometry.coord_sys      = 1    # 0 => cart, 1 => RZ 
@@ -86,9 +85,9 @@ amr.n_error_buf     = 4 4 4 4 4 4 4 4 4   # number of buffer cells in error est
 amr.grid_eff        = 0.8   # what constitutes an efficient grid
 # above was .55 (smaller=> less boxes)
 amr.blocking_factor = 4 4 4 4       # block factor in grid generation
-amr.check_int       = 2000 # number of timesteps between checkpoints - ZEYU
+amr.check_int       = 400 # number of timesteps between checkpoints - ZEYU
 amr.check_file      = chk     # root name of checkpoint file
-amr.plot_int        = 2000     # 200 for production runs
+amr.plot_int        = 400     # 200 for production runs
 ns.output_drop_distribution=1
 ns.step_through_data=0
 ns.visual_nddata_format=0 #0=tecplot nodes  1=native or HDF5 2=tecplot cells
@@ -103,7 +102,7 @@ cg.force_ILU_smoother_single_grid=1
 Lp.smooth_type=1
 Lp.bottom_smooth_type=1
 ns.ns_tiling=false
-amr.restart         = check_dump_stop
+#amr.restart         = check_dump_stop
 #amr.restart         = chk00450
 #amr.trace   =1
 
@@ -191,8 +190,8 @@ ns.material_type=0 0 0
 # 8 EULERIAN FSI
 # 9 ice static
 # 10 EULERIAN FSI ICE
-#ns.FSI_flag=0 0 10  #ICE ELASTIC
-ns.FSI_flag=0 0 9 #ICE_STATIC 
+ns.FSI_flag=0 0 10  #ICE ELASTIC
+#ns.FSI_flag=0 0 9 #ICE_STATIC 
 ns.repair_mass=0 0 0 0
 #artificial viscosity=lax_friedrichs * rho * cp * dx^2/(2 dt)
 #((s^np1-(sn_im1+sn_ip1)/2)/dt=
@@ -227,10 +226,11 @@ ns.saturation_temp = 0.0 273.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0
 ns.nucleation_temp = 0.0 300.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0
 
 #shear modulus rubber=3E6 dyne/cm^2
-#ns.elastic_viscosity=0.0 0.0 4.0e+6  #ICE_ELASTIC
-#ns.elastic_time=0.0 0.0 1.0e+31  #ICE_ELASTIC
-ns.elastic_viscosity=0.0 0.0 0.0 #ICE_STATIC
-ns.elastic_time=0.0 0.0 0.0 #ICE_STATIC
+#shear modulus PDMS=1E6 dyne/cm^2
+ns.elastic_viscosity=0.0 0.0 3.0e+6  #ICE_ELASTIC
+ns.elastic_time=0.0 0.0 1.0e+31  #ICE_ELASTIC
+#ns.elastic_viscosity=0.0 0.0 0.0 #ICE_STATIC
+#ns.elastic_time=0.0 0.0 0.0 #ICE_STATIC
 ns.polymer_factor=0.0 0.0 0.0 0.0 #1/L
 #0=FENE-CR
 #1=Oldroyd B
@@ -238,8 +238,8 @@ ns.polymer_factor=0.0 0.0 0.0 0.0 #1/L
 #5=FENE P
 #6=Linear PTT
 #7=Neo-Hookean
-#ns.viscoelastic_model=0 0 7  #ICE ELASTIC
-ns.viscoelastic_model=0 0 0  #ICE STATIC
+ns.viscoelastic_model=0 0 7  #ICE ELASTIC
+#ns.viscoelastic_model=0 0 0  #ICE STATIC
 ns.rest_fraction=0.0 #prevent CPU overheating?
 #artificial viscosity=lax_friedrichs * rho * dx^2/(2 dt)
 #((s^np1-(sn_im1+sn_ip1)/2)/dt=
@@ -247,7 +247,8 @@ ns.rest_fraction=0.0 #prevent CPU overheating?
 #ns.viscconst=0.17 0.000181 1.0 #CGS at 240Kelvin
 #ns.viscconst=0.12 0.000181 1.0 #CGS at 244Kelvin
 #ns.viscconst=0.04 0.000181 1.0 #CGS at 253Kelvin
-ns.viscconst=0.019 0.000181 1.0 #CGS at 273Kelvin
+#ns.viscconst=0.019 0.000181 1.0 #CGS at 273Kelvin
+ns.viscconst=0.019 0.000181 0.019 #CGS at 273Kelvin
 ns.denconst=1.0 0.001225 0.917
 ns.pressure_error_cutoff=0.0 0.0 0.0 0.0
 # solidheat_flag=0=>diffuse in solid 

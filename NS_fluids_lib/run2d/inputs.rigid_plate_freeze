@@ -1,0 +1,275 @@
+# 1. Seungwon Shin, Jalel Chergui, Damir Juric
+# radius=0.6 cm
+# y_c=7.2cm
+# drop_bottom=6.6cm
+# plate_top=6cm
+# plate_bottom=6-0.08=5.92 cm
+# rho_plate=1.5 g/cm^3
+# rho_water=1.0 g/cm^3
+# rho_air=0.001 g/cm^3
+# G=4E+5 PA=4E+6 Barye          1PA=1 N/m^2=1 kg/(m s^2)=10 g/(cm s^2)
+# 0.5 (980)t^2 = .6  t=sqrt(1.2/980)=0.035
+# impact velocity=980 * 0.035=34.3 cm/s
+# scale the elastic tensor: det(B)=I
+# 2. InstantaneousInterfaceFreezing2026.pdf
+#  Puhang Jin, Yuqiao Chen, Jiale Sun, Zhiming Tan, Wanqing Zhao
+#  Applied Thermal Engineering 284 (2026)
+#  Figure 4(C) and Figure 7 Lower Right corner
+#  just above section 2.2: droplet diameter=2.5mm=0.25cm
+#  The most accessible cases: (see stefan.f)
+#  V0=3.13 m/s
+#  deltat=-29.0, -36.0, -43.0
+#  Dm/Do=4.0,3.96,3.92
+#  freezing time=76.0, 70.0, 78.0
+max_step  = 999999   # maximum timestep 
+stop_time=10000.0
+#max_cpu_time=180.0
+max_cpu_time=12600.0
+
+# ------------------  INPUTS TO CLASS AMR ---------------------
+geometry.coord_sys      = 1    # 0 => cart, 1 => RZ 
+geometry.prob_lo   =  0.0 0.0  
+geometry.prob_hi   =  0.625 0.3125 #CGS
+geometry.is_periodic = 0 0
+
+# multigrid class
+mg.verbose = 0
+cg.verbose = 0
+# set above to 2 for maximum verbosity
+mg.nu_f = 40
+mg.nu_0 = 1   # 1 - v-cycle 2 - w-cycle
+mg.presmooth=2
+mg.postsmooth=2
+
+ns.multilevel_maxcycle=200
+ns.multilevel_restart_period=25
+cg.restart_period=25
+cg.maxiter = 200
+ns.post_init_pressure_solve=1  # make sure initial velocity is solonoidal
+mg.bot_atol = 1.0e-14
+mg.rtol_b = -0.01
+#Lp.v = 1
+
+ns.num_materials=3  # 1=drop material 2=gas material 3=substrate/ice
+ns.extrapolate_elastic_velocity=1
+ns.num_divu_outer_sweeps=1
+ns.num_species_var=0
+#0=MOF (moment of fluid)
+#1=CMOF(continuous moment of fluid)
+ns.continuous_mof=1
+ns.projection_pressure_scale=1.0e+10
+#ns.show_mem=1
+ns.MOFITERMAX=30
+ns.coarsest_level_CISL=0
+amr.n_cell=128 64
+amr.max_level=1
+ns.ngrow_distance=8
+ns.ngrow_elastic=4.0
+
+ns.mof_ordering=2 3 1 #liquid, gas, substrate
+ns.tessellate_elastic_separately=0 0 1 
+ns.primary_flotsam_tol=1.0e-8
+ns.secondary_flotsam_tol=0.1
+
+ns.minimum_relative_error=1.0e-18
+ns.initial_cg_cycles=10
+
+ns.initial_viscosity_cycles=10
+ns.initial_thermal_cycles=10
+ns.initial_project_cycles=10
+ns.project_solver_type=0 # 0MGPCG 1PCG 2 MINV=I
+
+ns.shock_timestep=2 2 2 2
+
+amr.regrid_int      = 1       # how often to regrid
+amr.n_error_buf     = 4 4 4 4 4 4 4 4 4   # number of buffer cells in error est
+amr.grid_eff        = 0.8   # what constitutes an efficient grid
+# above was .55 (smaller=> less boxes)
+amr.blocking_factor = 4 4 4 4       # block factor in grid generation
+amr.check_int       = 2000 # number of timesteps between checkpoints - ZEYU
+amr.check_file      = chk     # root name of checkpoint file
+amr.plot_int        = 2000     # 200 for production runs
+ns.output_drop_distribution=1
+ns.step_through_data=0
+ns.visual_nddata_format=0 #0=tecplot nodes  1=native or HDF5 2=tecplot cells
+# int nslice=domhi_finest[slice_dir]-domlo_finest[slice_dir]+3;
+ns.slice_dir=1  # 0..sdim-1
+ns.xslice=0.0 0.0 0.0
+amr.plot_file       = plt 
+amr.grid_log        = grdlog  # name of grid logging file
+amr.max_grid_size   = 16
+cg.min_max_grid_size=16
+cg.force_ILU_smoother_single_grid=1
+Lp.smooth_type=1
+Lp.bottom_smooth_type=1
+ns.ns_tiling=false
+amr.restart         = check_dump_stop
+#amr.restart         = chk00450
+#amr.trace   =1
+
+# ------------------  INPUTS TO PHYSICS CLASS -------------------
+ns.dt_cutoff      = 1.0e-10  # level 0 timestep below which we halt
+
+mac.mac_abs_tol    = 1.0e-12
+
+ns.cfl            = 0.5      # cfl number for hyperbolic system
+ns.init_shrink    = 1.0      # scale back initial timestep
+ns.change_max=1.01     
+ns.visc_coef=1.0 
+mac.visc_abs_tol = 1.0e-12
+#ns.gravity=0.0  
+ns.gravity = -980.0  
+# sigma_{SV}-sigma_{SL}=sigma_{LV}cos(theta)
+# 65 degrees=>sigma_{SV}=sigma_{LV}(1+cos(65))=104 (73 room temperature)
+# 10 degrees=>sigma_{SV}=sigma_{LV}(1+cos(10))=145 (73 room temperature)
+# 90 degrees=>sigma_{SV}=sigma_{SL}=sigma_{LV} 
+# 180 degrees=>sigma_{SV}-sigma_{SL}=-sigma_{LV} => 
+#   sigma_{SV}=0  sigma_{SL}=sigma_{LV}
+#ns.tension=73.0 73.0 73.0 #90 degrees
+#12 13 23 
+#ns.tension=73.0 73.0 104.0 #65 deg ice,293
+#tension_init  t=0
+#tension       radblob9<t
+#deltat=-28.8 
+ns.radblob9=0.02
+ns.tension=80.0 80.0 159.0 #10 deg ice,240
+ns.tension_init=80.0 80.0 114.0 #65 deg ice,240
+ns.density_ratio_relaxation_factor=100.0 100.0 100.0 
+
+ns.min_velocity_for_dt=1.0e-5
+ns.law_of_the_wall=0 0 0 0
+# =-1 static angle
+# =1 GNBC
+# =2 Jiang 1970
+# =3 Shikmurzaev 2008 
+# =4 Kalliadasis1994
+# =5 Kistler1993
+# =6 Bracke1989
+# =7 Blake2006, Popescu2008
+# =8 Cox 1986
+ns.ZEYU_DCA_SELECT=-1
+#ns.fixed_dt	  = 5.0e-5   # hardwire dt
+ns.sum_interval   = 1       # timesteps between computing mass 
+ns.twall=0.0
+
+ns.axis_dir=0
+# 0.0 means do not use vorticity as a criterion for AMR
+ns.vorterr=0.0 0.0 0.0 0.0
+ns.rgasinlet=0.0
+ns.vinletgas=0.0
+#INITIAL DROP SPEED
+ns.advbot=188.0 # cm/s
+ns.adv_vel=0.0
+ns.adv_dir=2       # inflow direction in the falling drop direction.
+#top of drop at y(or z)=0.31
+#bottom of drop at y(or z)=0.06
+ns.xblob=0.0 #center of falling drop
+ns.yblob=0.185
+ns.zblob=0.185
+ns.radblob=0.125 # cm
+# top of ice at y(or z)=0.06
+# bottom of ice at y(or z)=0.02
+ns.xblob2=0.0  #x center of plate
+ns.yblob2=0.04  #y center of plate
+ns.zblob2=0.04  #z center of plate
+ns.radblob2=0.6 # radius in "x" direction of plate
+ns.radblob3=0.02 # radius in "y" direction of plate
+#dx_finest=0.625/128=0.0048828125 xgap=2 * dx_finest=0.00977
+ns.radblob6=0.00977 
+ns.denfact=1.0
+ns.velfact=0.0
+#flexible_plate_impact.F90
+ns.probtype=2000
+ns.material_type=0 0 0 
+#ns.material_type=0 0 25 # Compressible Eulerian FSI (elastic)
+# FSI_flag for avaiable phase/material
+# 0 fluid (default)
+# 1 solid (PROB_[23]D.F90)
+# 2 solid (lagrangian)
+# 3 ice
+# 4 CTML
+# 8 EULERIAN FSI
+# 9 ice static
+# 10 EULERIAN FSI ICE
+#ns.FSI_flag=0 0 10  #ICE ELASTIC
+ns.FSI_flag=0 0 9 #ICE_STATIC 
+ns.repair_mass=0 0 0 0
+#artificial viscosity=lax_friedrichs * rho * cp * dx^2/(2 dt)
+#((s^np1-(sn_im1+sn_ip1)/2)/dt=
+#(s^np1-sn)/dt - (sn_im1-2sn_i+sn_ip1)/(2 dt)
+ns.lax_friedrichs=0.0 0.0 1.0 
+ns.lax_friedrichs_energy=0.0 0.0 0.0
+#1 J/(s m K)=10^5 erg/(s cm K)
+#liquid,gas,substrate,ice
+#ns.heatviscconst=0.58e+5 0.024e+5 2.2e+5 2.2e+5 # erg/(s cm K)
+ns.heatviscconst=0.58e+5 0.00001 2.2e+5 # erg/(s cm K)
+#1 J/(kg K)=10^4 erg/(g K)
+ns.stiffCP = 4.21e+7 1.0e+7 2.03e+7   # dimensional erg/(g K)
+ns.stiffCV = 4.21e+7 1.0e+7 2.03e+7   # dimensional erg/(g K)
+#1erg=10^{-7}J
+#1J=10^7erg
+#1J/kg=10^7 erg/kg=10^4 erg/g
+#12 13 23 
+ns.latent_heat = 0.0 -3.34e+9 0.0 0.0 0.0 0.0 
+#ns.latent_heat = 0.0 -2.65e+9 0.0 0.0 0.0 0.0 
+#ns.latent_heat = 0.0 -2.74e+9 0.0 0.0 0.0 0.0 
+ns.freezing_model = 0 0 0 0 0 0 0 0 0 0 0 0
+#12 13 23 
+#ice is the target, and want to distribute mdot to the ice=>
+#distribute_from_target=false
+#ns.distribute_from_target = 0 0 0 0 0 0 0 0 0 0 0 0
+#ice is the target, and want to distribute mdot to the water=>
+#distribute_from_target=true
+ns.distribute_from_target = 0 1 0 0 0 0 0 0 0 0 0 0
+
+#12 13 23 
+ns.saturation_temp = 0.0 273.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0
+ns.nucleation_temp = 0.0 300.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0
+
+#shear modulus rubber=3E6 dyne/cm^2
+#ns.elastic_viscosity=0.0 0.0 4.0e+6  #ICE_ELASTIC
+#ns.elastic_time=0.0 0.0 1.0e+31  #ICE_ELASTIC
+ns.elastic_viscosity=0.0 0.0 0.0 #ICE_STATIC
+ns.elastic_time=0.0 0.0 0.0 #ICE_STATIC
+ns.polymer_factor=0.0 0.0 0.0 0.0 #1/L
+#0=FENE-CR
+#1=Oldroyd B
+#3=incremental elastic
+#5=FENE P
+#6=Linear PTT
+#7=Neo-Hookean
+#ns.viscoelastic_model=0 0 7  #ICE ELASTIC
+ns.viscoelastic_model=0 0 0  #ICE STATIC
+ns.rest_fraction=0.0 #prevent CPU overheating?
+#artificial viscosity=lax_friedrichs * rho * dx^2/(2 dt)
+#((s^np1-(sn_im1+sn_ip1)/2)/dt=
+#(s^np1-sn)/dt - (sn_im1-2sn_i+sn_ip1)/(2 dt)
+#ns.viscconst=0.17 0.000181 1.0 #CGS at 240Kelvin
+#ns.viscconst=0.12 0.000181 1.0 #CGS at 244Kelvin
+#ns.viscconst=0.04 0.000181 1.0 #CGS at 253Kelvin
+ns.viscconst=0.019 0.000181 1.0 #CGS at 273Kelvin
+ns.denconst=1.0 0.001225 0.917
+ns.pressure_error_cutoff=0.0 0.0 0.0 0.0
+# solidheat_flag=0=>diffuse in solid 
+# solidheat_flag=1=>dirichlet  (must have heatvisc(im_solid)>0)
+# solidheat_flag=2=>neumann
+ns.solidheat_flag=1
+#liquid,gas,substrate,ice
+#ns.tempconst=273.0 273.0 209.0 273.0
+#ns.tempconst=273.0 273.0 244.2 273.0
+ns.tempconst=296.0 296.0 244.2
+# ----------------  PROBLEM DEPENDENT INPUTS
+ns.lo_bc          = 3 3
+ns.hi_bc          = 3 2
+#ns.v=0,1,2
+ns.v=1
+
+# >>>>>>>>>>>>>  BC FLAGS <<<<<<<<<<<<<<<<
+# 0 = Interior           3 = Symmetry
+# 1 = Inflow             4 = SlipWall
+# 2 = Outflow            5 = NoSlipWall
+
+# select single or double precision of FAB output data
+#        default is whatever precision code is compiled with.
+#fab.precision = FLOAT     # output in FLOAT or DOUBLE
+fab.precision = DOUBLE    # output in FLOAT or DOUBLE
