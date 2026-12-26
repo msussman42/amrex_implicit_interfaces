@@ -8770,6 +8770,28 @@ end subroutine print_visual_descriptor
       return
       end subroutine getsphere
 
+      subroutine growth_process(yn,ynp1,z)
+      IMPLICIT NONE
+
+      real(amrex_real), intent(in) :: yn 
+      real(amrex_real), intent(in) :: z
+      real(amrex_real), intent(out) :: ynp1 
+
+! tanh(z)=(e^{z} - e^{-z})/(e^{z}+e^{-z})=sinh(z)/cosh(z)
+! tanh'(z)=(cosh^{2}-sinh^{2})/cosh^{2}=1/cosh^{2}
+! cosh^{2}-sinh^{2}=(e^{2z}+2+e^{-2z}-(e^{2z}-2+e^{-2z}))/4=1
+      if (z.ge.zero) then
+       ynp1=yn*(one+tanh(z))
+      else if (z.le.zero) then
+       ynp1=yn/(one-tanh(z))
+      else
+       print *,"z invalid ",z
+       stop
+      endif
+      
+      return
+      end subroutine growth_process
+
       real(amrex_real) function hsprime(phi,cutoff)
       IMPLICIT NONE
       real(amrex_real), INTENT(in) :: phi,cutoff

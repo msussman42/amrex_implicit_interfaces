@@ -11579,6 +11579,7 @@ stop
       real(amrex_real) Eforce_non_conservative
       real(amrex_real) divu_cell_center
       real(amrex_real) pres_cell_center
+      real(amrex_real) z
 
       real(amrex_real) KE_diff
       real(amrex_real) refine_rho
@@ -12999,7 +13000,7 @@ stop
            !p
           pres_cell_center=pres_cell_center+ &
             (pres_face(2)+pres_face(1))/ &
-            (two)
+            (two*SDIM)
 
          else
           print *,"energyflag invalid OP_VEL_DIVUP_TO_CELL: ",energyflag
@@ -13328,8 +13329,8 @@ stop
 
                  !de/dt=-dt p div(u)/rho
                 if (abs(Eforce_non_conservative).ge.zero) then
-                 internal_e= &
-                    internal_e*exp(Eforce_non_conservative/internal_e)
+                 z=Eforce_non_conservative/internal_e
+                 call growth_process(internal_e,internal_e,z)
                 else
                  print *,"Eforce_non_conservative invalid: ", &
                    Eforce_non_conservative
@@ -13373,7 +13374,8 @@ stop
 
                 !d rho/dt=-rho divu
                if (abs(divu_cell_center).ge.zero) then
-                rho=rho*exp(-divu_cell_center) 
+                z=-divu_cell_center
+                call growth_process(rho,rho,z)
                 if (rho.lt.fort_density_floor(im)) then
                  rho=fort_density_floor(im)
                 endif
@@ -13401,7 +13403,8 @@ stop
                 refine_rho=refinedennew(D_DECL(i,j,k), &
                   (im_refine_density-1)*ENUM_NUM_REFINE_DENSITY_TYPE+nfine)
                 if (abs(divu_cell_center).ge.zero) then
-                 refine_rho=refine_rho*exp(-divu_cell_center) 
+                 z=-divu_cell_center
+                 call growth_process(refine_rho,refine_rho,z)
                  if (refine_rho.lt.fort_density_floor(im)) then
                   refine_rho=fort_density_floor(im)
                  endif

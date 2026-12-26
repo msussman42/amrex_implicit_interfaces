@@ -190,8 +190,8 @@ ns.adv_dir=2 # adv_dir=1,2,3
 #1PA=10 dynes/cm^2
 ns.viscconst=0.01 0.01 0.01 0.01
 ns.tempconst=293.0 293.0 293.0 293.0
-ns.tempcutoff=292.9 292.9 292.9 292.9 #temperature floor
-ns.tempcutoffmax=300.0 300.0 300.0 300.0 #temperature ceiling
+ns.tempcutoff=1.0 1.0 1.0 1.0  #temperature floor
+ns.tempcutoffmax=2000.0 2000.0 2000.0 2000.0 #temperature ceiling
 ns.pressure_error_cutoff=0.0 0.0 0.0 0.0
 # 2 = adiabatic JWL 3=non-adiabatic JWL
 #For TranUdaykumar problem:
