@@ -7644,7 +7644,7 @@ NavierStokes::sync_old_new_colors(
 
   for (int i=0;i<updated_count;i++) {
    if (blobdata[i].supercool_flag==-1) {
-    for (int j=0;i<updated_count;i++) {
+    for (int j=0;j<updated_count;j++) {
      if ((i!=j)&&(blobdata[i].im==blobdata[j].im)) {
       if (blobdata[j].supercool_flag==1) {
        if (blobdata[i].supercool_flag==-1) {
@@ -7665,7 +7665,7 @@ NavierStokes::sync_old_new_colors(
       } else
        amrex::Error("blobdata[j].supercool_flag invalid");
      }
-    } // for (int j=0;i<updated_count;i++) 
+    } // for (int j=0;j<updated_count;j++) 
    } else if (blobdata[i].supercool_flag==1) {
     //do nothing
    } else if (blobdata[i].supercool_flag==0) {
@@ -7680,10 +7680,21 @@ NavierStokes::sync_old_new_colors(
    } else if (blobdata[i].supercool_flag==0) {
     //do nothing
    } else if (blobdata[i].supercool_flag==-1) {
+    //if material "im" is not a melt material, then
+    //supercool_flag=1 which is the default.
+    //if material "im" is a melt material, then
+    //something is wrong since the supercool_flag should have
+    //already been initialized.
     if (is_melt_freezing_matC(blobdata[i].im-1)==0) {
      blobdata[i].supercool_flag=1;
-    } else
+    } else {
+     std::cout << "i= " << i << '\n';
+     std::cout << "updated_count= " << updated_count << '\n';
+     std::cout << "blobdata[i].im-1= " << blobdata[i].im-1  << '\n';
+     std::cout << "blobdata[i].supercool_flag= " << 
+       blobdata[i].supercool_flag  << '\n';
      amrex::Error("blobdata[i].supercool_flag invalid part 1");
+    }
    } else
     amrex::Error("blobdata[i].supercool_flag invalid part 2");
   } // for (int i=0;i<updated_count;i++) 

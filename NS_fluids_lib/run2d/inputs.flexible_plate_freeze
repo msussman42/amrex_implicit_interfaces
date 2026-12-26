@@ -22,6 +22,7 @@
 #  Dm/Do=4.0,3.96,3.92
 #  freezing time=76.0, 70.0, 78.0
 max_step  = 999999   # maximum timestep 
+#max_step  = 200   # maximum timestep 
 stop_time=10000.0
 #max_cpu_time=12600.0
 
@@ -103,7 +104,7 @@ Lp.smooth_type=1
 Lp.bottom_smooth_type=1
 ns.ns_tiling=false
 #amr.restart         = check_dump_stop
-#amr.restart         = chk00450
+#amr.restart         = chk00180
 #amr.trace   =1
 
 # ------------------  INPUTS TO PHYSICS CLASS -------------------
