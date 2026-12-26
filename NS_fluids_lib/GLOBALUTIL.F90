@@ -8770,20 +8770,19 @@ end subroutine print_visual_descriptor
       return
       end subroutine getsphere
 
-      subroutine growth_process(yn,ynp1,z)
+      subroutine growth_process(ynp1,z)
       IMPLICIT NONE
 
-      real(amrex_real), intent(in) :: yn 
       real(amrex_real), intent(in) :: z
-      real(amrex_real), intent(out) :: ynp1 
+      real(amrex_real), intent(inout) :: ynp1 
 
 ! tanh(z)=(e^{z} - e^{-z})/(e^{z}+e^{-z})=sinh(z)/cosh(z)
 ! tanh'(z)=(cosh^{2}-sinh^{2})/cosh^{2}=1/cosh^{2}
 ! cosh^{2}-sinh^{2}=(e^{2z}+2+e^{-2z}-(e^{2z}-2+e^{-2z}))/4=1
       if (z.ge.zero) then
-       ynp1=yn*(one+tanh(z))
+       ynp1=ynp1*(one+tanh(z))
       else if (z.le.zero) then
-       ynp1=yn/(one-tanh(z))
+       ynp1=ynp1/(one-tanh(z))
       else
        print *,"z invalid ",z
        stop
