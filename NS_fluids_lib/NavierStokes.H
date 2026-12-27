@@ -1796,6 +1796,7 @@ protected:
     static int        NUM_SCALARS;      // number of non-velocity components
 
     static int include_viscous_heating; // default=0
+    static int include_compressive_heating; // default=1
      //smooth_type: 0=GSRB 1=weighted Jacobi 2=ILU
     static int smooth_type; // Lp.smooth_type def=2 GSRB
     static int bottom_smooth_type; // Lp.bottom_smooth_type def=2 GSRB

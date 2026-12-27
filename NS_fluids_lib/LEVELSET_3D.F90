@@ -11369,6 +11369,7 @@ stop
        ns_time_order, &
        divu_outer_sweeps, &
        num_divu_outer_sweeps, &
+       include_compressive_heating, &
        material_conservation_form, &
        operation_flag, &
        energyflag, &
@@ -11485,6 +11486,7 @@ stop
       integer, INTENT(in) :: DIMDEC(mask)
       integer, INTENT(in) :: DIMDEC(maskcoef)
       integer, INTENT(in) :: DIMDEC(maskSEM)
+      integer, INTENT(in) :: include_compressive_heating
       integer, INTENT(in) :: material_conservation_form(num_materials)
       integer, INTENT(in) :: DIMDEC(levelPC)
       integer, INTENT(in) :: DIMDEC(solxfab)
@@ -11799,6 +11801,16 @@ stop
        endif
        if (nsolve.ne.1) then
         print *,"nsolve invalid 2"
+        stop
+       endif
+
+       if (include_compressive_heating.eq.0) then
+        !do nothing
+       else if (include_compressive_heating.eq.1) then
+        !do nothing
+       else
+        print *,"include_compressive_heating invalid ", &
+         include_compressive_heating
         stop
        endif
 
@@ -12987,10 +12999,17 @@ stop
          else if (energyflag.eq.SUB_OP_THERMAL_DIVUP_OK) then
    
               ! -dt div(u p)/rho
-          Eforce_conservative=Eforce_conservative- &
+          if (include_compressive_heating.eq.1) then
+           Eforce_conservative=Eforce_conservative- &
             dt*(AFACE(2)*uface(2)*pres_face(2)- &
                 AFACE(1)*uface(1)*pres_face(1))/ &
             (dencell*VOLTERM)
+          else if (include_compressive_heating.eq.0) then
+           Eforce_conservative=zero
+          else
+           print *,"include_compressive_heating invalid"
+           stop
+          endif
  
            ! dt div(u)
           divu_cell_center=divu_cell_center+ &
@@ -13125,8 +13144,15 @@ stop
            stop
           endif
 
-          Eforce_non_conservative= &
+          if (include_compressive_heating.eq.1) then
+           Eforce_non_conservative= &
             -divu_cell_center*pres_cell_center/dencell
+          else if (include_compressive_heating.eq.0) then
+           Eforce_non_conservative=zero
+          else
+           print *,"include_compressive_heating invalid"
+           stop
+          endif
 
 ! -dt div(up)/rho
           if (is_compressible_mat(im_majority).eq.0) then

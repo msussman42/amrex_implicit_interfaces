@@ -1924,6 +1924,7 @@ void NavierStokes::apply_div(
    &ns_time_order, 
    &divu_outer_sweeps, 
    &num_divu_outer_sweeps, 
+   &include_compressive_heating,
    material_conservation_form.dataPtr(), 
    &operation_flag,  //operation_flag=100=OP_RHS_CELL
    &energyflag,
@@ -2638,6 +2639,7 @@ void NavierStokes::getStateDIV(int idx_source,int scomp_src,
     &ns_time_order,
     &divu_outer_sweeps,
     &num_divu_outer_sweeps,
+    &include_compressive_heating,
     material_conservation_form.dataPtr(), 
     &operation_flag, // operation_flag==110=OP_DIV_CELL
     &energyflag,

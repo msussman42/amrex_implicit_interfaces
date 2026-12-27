@@ -19953,64 +19953,6 @@ end subroutine print_visual_descriptor
       return
       end subroutine TEMPERATURE_jwl
 
-      subroutine ENTROPY_jwl(rho,internal_energy,entropy)
-      use probcommon_module
-      IMPLICIT NONE
-
-      real(amrex_real), intent(in) :: rho,internal_energy
-      real(amrex_real), intent(out) :: entropy
-      real(amrex_real) :: pressure,press_adiabat
-
-      call EOS_NAjwl(rho,internal_energy,pressure)
-      call EOS_jwlADIABAT(rho,internal_energy,press_adiabat)
-      if (press_adiabat.gt.zero) then
-       !do nothing
-      else
-       print *,"press_adiabat invalid"
-       stop
-      endif
-      entropy=pressure/press_adiabat
-
-      return
-      end subroutine ENTROPY_jwl
-
-      subroutine INTERNAL_ENTROPY_jwl(rho,entropy,internal_energy)
-      use probcommon_module
-      IMPLICIT NONE
-
-      real(amrex_real) rho,entropy,internal_energy
-      real(amrex_real) A,B,R1,R2,GAMMA,RHOI,OMEGA,pressure_part,press_adiabat
-
-      call get_jwl_constants(A,B,GAMMA,R1,R2,RHOI)
-      OMEGA=GAMMA-one
-      if (rho.gt.zero) then
-       !do nothing
-      else
-       print *,"rho invalid"
-       stop
-      endif
-      if (entropy.gt.zero) then
-       !do nothing
-      else
-       print *,"entropy invalid"
-       stop
-      endif
-      pressure_part= &
-        A*(one-OMEGA*rho/(R1*RHOI))*exp(-R1*RHOI/rho)+ &
-        B*(one-OMEGA*rho/(R2*RHOI))*exp(-R2*RHOI/rho)
-      call EOS_jwlADIABAT(rho,internal_energy,press_adiabat)
-      internal_energy=(press_adiabat*entropy-pressure_part)/ &
-        (OMEGA*rho)
-      if (internal_energy.gt.zero) then
-       !do nothing
-      else
-       print *,"internal_energy invalid"
-       stop
-      endif
-
-      return
-      end subroutine INTERNAL_ENTROPY_jwl
-
  
 ! e=(E/rho) - (1/2) (u^2 + v^2)
       subroutine EOS_NAjwl(rho,internal_energy,pressure)
@@ -23967,64 +23909,6 @@ end subroutine print_visual_descriptor
       end subroutine EOS_air_rho2_ADIABAT
 
 
-      subroutine ENTROPY_air_rho2(rho,internal_energy,entropy,im)
-      use probcommon_module
-      IMPLICIT NONE
-
-      integer, intent(in) :: im
-      real(amrex_real),intent(in) :: rho,internal_energy
-      real(amrex_real),intent(out) :: entropy
-      real(amrex_real) pressure,press_adiabat
-
-      call EOS_air_rho2(rho,internal_energy,pressure,im)
-      call EOS_air_rho2_ADIABAT(rho,press_adiabat,im)
-      if (press_adiabat.gt.zero) then
-       !do nothing
-      else
-       print *,"press_adiabat invalid"
-       stop
-      endif
-      entropy=pressure/press_adiabat
-
-      return
-      end subroutine ENTROPY_air_rho2
-
-      subroutine INTERNAL_ENTROPY_air_rho2(rho,entropy,internal_energy,im)
-      use probcommon_module
-      IMPLICIT NONE
-
-      integer, intent(in) :: im
-      real(amrex_real),intent(in) :: rho,entropy
-      real(amrex_real),intent(out) :: internal_energy
-      real(amrex_real) press_adiabat,unit_internal_energy,unit_press
-
-      if (rho.gt.zero) then
-       !do nothing
-      else
-       print *,"rho invalid"
-       stop
-      endif
-      if (entropy.gt.zero) then
-       !do nothing
-      else
-       print *,"entropy invalid"
-       stop
-      endif
-      call EOS_air_rho2_ADIABAT(rho,press_adiabat,im)
-      unit_internal_energy=one
-      call EOS_air_rho2(rho,unit_internal_energy,unit_press,im)
-      internal_energy=press_adiabat*entropy/unit_press
-      if (internal_energy.gt.zero) then
-       !do nothing
-      else
-       print *,"internal_energy invalid"
-       stop
-      endif
-
-      return
-      end subroutine INTERNAL_ENTROPY_air_rho2
-
-
       subroutine SOUNDSQR_air_rho2(rho,internal_energy,soundsqr,im)
       use probcommon_module
       IMPLICIT NONE
@@ -24351,33 +24235,51 @@ end subroutine print_visual_descriptor
       end subroutine EOS_simple_air
 
 
-      subroutine EOS_air_ADIABAT(rho,pressure)
+       !material_type=8
+      subroutine EOS_air_ADIABAT(rho,pressure,im)
       use probcommon_module
       IMPLICIT NONE
 
-      real(amrex_real) rho,gamma_constant,pressure
+      integer, intent(in) :: im
+      real(amrex_real), intent(in) :: rho
+      real(amrex_real), intent(out) :: pressure
+      real(amrex_real) gamma_constant
       real(amrex_real) cp,cv,R,RHOI,PI,omega
 
-      RHOI=fort_denconst(2)
+      RHOI=fort_denconst(im)
         ! PI=1.0D+6
       call general_hydrostatic_pressure(PI)
-        ! gamma=1.399
+
+       !cgs units
+       !R_AIR_PARMS
+       !CV_AIR_PARMS
+       !cp-cv=R
+       !gamma=cp/cv
+       !omega=gamma-1
       call air_parms(R,cp,cv,gamma_constant,omega)
 
-      if (RHOI.le.zero) then
-       print *,"RHOI invalid"
+      if (RHOI.gt.zero) then
+       !do nothing
+      else
+       print *,"RHOI invalid ",RHOI
        stop
       endif
-      if (rho.le.zero) then
-       print *,"density negative"
+      if (rho.gt.zero) then
+       !do nothing
+      else
+       print *,"rho invalid ",rho
        stop
       endif
-      if (cv.le.zero) then
-       print *,"cv error"
+      if (cv.gt.zero) then
+       !do nothing
+      else
+       print *,"cv error ",cv
        stop
       endif
-      if (cp.le.zero) then
-       print *,"cp error"
+      if (cp.gt.zero) then
+       !do nothing
+      else
+       print *,"cp error ",cp
        stop
       endif
       pressure=PI*(rho/RHOI)**gamma_constant
@@ -24432,55 +24334,6 @@ end subroutine print_visual_descriptor
 
       return
       end subroutine EOS_vacuum
-
-
-
-      subroutine ENTROPY_air(rho,internal_energy,entropy)
-      use probcommon_module
-      IMPLICIT NONE
-
-      real(amrex_real) rho,internal_energy,pressure,entropy,press_adiabat
-
-      call EOS_air(rho,internal_energy,pressure)
-      call EOS_air_ADIABAT(rho,press_adiabat)
-      if (press_adiabat.le.zero) then
-       print *,"press_adiabat invalid"
-       stop
-      endif
-      entropy=pressure/press_adiabat
-
-      return
-      end subroutine ENTROPY_air
-
-      subroutine INTERNAL_ENTROPY_air(rho,entropy,internal_energy)
-      use probcommon_module
-      IMPLICIT NONE
-
-      real(amrex_real) rho,entropy,internal_energy
-      real(amrex_real) press_adiabat,unit_internal_energy,unit_press
-
-      if (rho.le.zero) then
-       print *,"rho invalid"
-       stop
-      endif
-      if (entropy.le.zero) then
-       print *,"entropy invalid"
-       stop
-      endif
-      call EOS_air_ADIABAT(rho,press_adiabat)
-      unit_internal_energy=one
-      call EOS_air(rho,unit_internal_energy,unit_press)
-      internal_energy=press_adiabat*entropy/unit_press
-      if (internal_energy.le.zero) then
-       print *,"internal_energy invalid"
-       stop
-      endif
-
-      return
-      end subroutine INTERNAL_ENTROPY_air
-
-
-
 
          ! He+28 percent air
 
@@ -24865,38 +24718,56 @@ end subroutine print_visual_descriptor
 !   (gamma-1)e+(gamma-1) e (gamma-1)=(p/rho)(1+(gamma-1))=gamma p/rho
 !
 
-      subroutine SOUNDSQR_airADIABAT(rho,internal_energy,soundsqr)
+      subroutine SOUNDSQR_airADIABAT(rho,internal_energy,soundsqr,im)
       use probcommon_module
       IMPLICIT NONE
 
-      real(amrex_real) rho,internal_energy,gamma_constant,pressure
-      real(amrex_real) soundsqr
+      integer, intent(in) :: im
+      real(amrex_real),intent(in) :: rho,internal_energy
+      real(amrex_real), intent(out) :: soundsqr
+      real(amrex_real) gamma_constant,pressure
       real(amrex_real) cp,cv,R,phyd,rho0,omega
 
 
       phyd=1.0D+6 
-      rho0=fort_denconst(2)
+      rho0=fort_denconst(im)
 
-      if (rho0.le.zero) then
-       print *,"rho0 negative"
+      if (rho0.gt.zero) then
+       !do nothing
+      else
+       print *,"rho0 invalid ",rho0
        stop
       endif
+       !cgs units
+       !R_AIR_PARMS
+       !CV_AIR_PARMS
+       !cp-cv=R
+       !gamma=cp/cv
+       !omega=gamma-1
       call air_parms(R,cp,cv,gamma_constant,omega)
     
-      if (rho.le.zero) then
-       print *,"density negative"
+      if (rho.gt.zero) then
+       !do nothing
+      else
+       print *,"density negative ",rho
        stop
       endif
-      if (internal_energy.le.zero) then
-       print *,"internal energy cannot be <=0"
+      if (internal_energy.gt.zero) then
+       !do nothing
+      else
+       print *,"internal energy cannot be <=0 ",internal_energy
        stop
       endif
-      if (cv.le.zero) then
-       print *,"cv error"
+      if (cv.gt.zero) then
+       !do nothing
+      else
+       print *,"cv error ",cv
        stop
       endif
-      if (cp.le.zero) then
-       print *,"cp error"
+      if (cp.gt.zero) then 
+       !do nothing
+      else
+       print *,"cp error ",cp
        stop
       endif
       pressure=phyd*((rho/rho0)**gamma_constant)
@@ -24948,29 +24819,46 @@ end subroutine print_visual_descriptor
 
 
  
-      subroutine INTERNAL_airADIABAT(rho,temperature,internal_energy)
+      subroutine INTERNAL_airADIABAT(rho,temperature,internal_energy,im)
       use probcommon_module
       IMPLICIT NONE
 
-      real(amrex_real) rho,temperature,internal_energy,gamma_constant
+      integer, intent(in) :: im
+      real(amrex_real),intent(in) :: rho,temperature
+      real(amrex_real),intent(out) :: internal_energy
+      real(amrex_real) gamma_constant
       real(amrex_real) cp,cv,R,omega
 
+       !cgs units
+       !R_AIR_PARMS
+       !CV_AIR_PARMS
+       !cp-cv=R
+       !gamma=cp/cv
+       !omega=gamma-1
       call air_parms(R,cp,cv,gamma_constant,omega)
     
-      if (rho.le.zero) then
-       print *,"density negative"
+      if (rho.gt.zero) then
+       !do nothing
+      else
+       print *,"density negative ",rho
        stop
       endif
-      if (temperature.le.zero) then
-       print *,"temperature cannot be <=0"
+      if (temperature.gt.zero) then
+       !do nothing
+      else
+       print *,"temperature invalid ",temperature
        stop
       endif
-      if (cv.le.zero) then
-       print *,"cv error"
+      if (cv.gt.zero) then
+       !do nothing
+      else
+       print *,"cv error ",cv
        stop
       endif
-      if (cp.le.zero) then
-       print *,"cp error"
+      if (cp.gt.zero) then
+       !do nothing
+      else
+       print *,"cp error ",cp
        stop
       endif
 
@@ -25011,29 +24899,47 @@ end subroutine print_visual_descriptor
       return
       end subroutine INTERNAL_vacuum
 
-      subroutine TEMPERATURE_airADIABAT(rho,temperature,internal_energy)
+      subroutine TEMPERATURE_airADIABAT(rho,temperature, &
+         internal_energy,im)
       use probcommon_module
       IMPLICIT NONE
 
-      real(amrex_real) rho,temperature,internal_energy,gamma_constant
+      integer, intent(in) :: im
+      real(amrex_real), intent(in) :: rho,internal_energy
+      real(amrex_real), intent(out) :: temperature
+      real(amrex_real) gamma_constant
       real(amrex_real) cp,cv,R,omega
 
+       !cgs units
+       !R_AIR_PARMS
+       !CV_AIR_PARMS
+       !cp-cv=R
+       !gamma=cp/cv
+       !omega=gamma-1
       call air_parms(R,cp,cv,gamma_constant,omega)
     
-      if (rho.le.zero) then
-       print *,"density negative"
+      if (rho.gt.zero) then
+       !do nothing
+      else
+       print *,"rho invalid ",rho
        stop
       endif
-      if (internal_energy.le.zero) then
-       print *,"internal energy cannot be <=0"
+      if (internal_energy.gt.zero) then
+       !do nothing
+      else
+       print *,"internal energy invalid ",internal_energy
        stop
       endif
-      if (cv.le.zero) then
-       print *,"cv error"
+      if (cv.gt.zero) then
+       !do nothing
+      else
+       print *,"cv error ",cv
        stop
       endif
-      if (cp.le.zero) then
-       print *,"cp error"
+      if (cp.gt.zero) then
+       !do nothing
+      else
+       print *,"cp error ",cp
        stop
       endif
 
@@ -25180,111 +25086,6 @@ end subroutine print_visual_descriptor
 
       return
       end subroutine EOS_SF6_ADIABAT
-
-      subroutine ENTROPY_SF6(rho,internal_energy,entropy)
-      use probcommon_module
-      IMPLICIT NONE
-
-      real(amrex_real) rho,internal_energy,pressure,entropy,press_adiabat
-
-      call EOS_SF6(rho,internal_energy,pressure)
-      call EOS_SF6_ADIABAT(rho,press_adiabat)
-      if (press_adiabat.gt.zero) then
-       !do nothing
-      else
-       print *,"press_adiabat invalid"
-       stop
-      endif
-      entropy=pressure/press_adiabat
-
-      return
-      end subroutine ENTROPY_SF6
-
-      subroutine INTERNAL_ENTROPY_SF6(rho,entropy,internal_energy)
-      use probcommon_module
-      IMPLICIT NONE
-
-      real(amrex_real) rho,entropy,internal_energy
-      real(amrex_real) press_adiabat,unit_internal_energy,unit_press
-
-      if (rho.gt.zero) then
-       !do nothing
-      else
-       print *,"rho invalid"
-       stop
-      endif
-      if (entropy.gt.zero) then
-       !do nothing
-      else
-       print *,"entropy invalid"
-       stop
-      endif
-      call EOS_SF6_ADIABAT(rho,press_adiabat)
-      unit_internal_energy=one
-      call EOS_SF6(rho,unit_internal_energy,unit_press)
-      internal_energy=press_adiabat*entropy/unit_press
-      if (internal_energy.gt.zero) then
-       !do nothing
-      else
-       print *,"internal_energy invalid"
-       stop
-      endif
-
-      return
-      end subroutine INTERNAL_ENTROPY_SF6
-
-      subroutine TEMPERATURE_ENTROPY_SF6(rho,entropy,temperature)
-      use probcommon_module
-      IMPLICIT NONE
-      
-      real(amrex_real) R,cp,cv,gamma_constant,omega 
-      real(amrex_real) rho,entropy,temperature,RHOI
-
-      call SF6_parms(R,cp,cv,gamma_constant,omega)
-      RHOI=fort_denconst(2)
-      if (rho.le.zero) then
-       print *,"rho invalid"
-       stop
-      endif
-      if (entropy.le.zero) then
-       print *,"entropy invalid"
-       stop     
-      endif    
-      temperature=entropy*((rho/RHOI)**omega)
-      if (temperature.le.zero) then
-       print *,"temperature invalid"
-       stop
-      endif
-               
-      return   
-      end subroutine TEMPERATURE_ENTROPY_SF6
-
-      subroutine ENTROPY_TEMPERATURE_SF6(rho,temperature,entropy)
-      use probcommon_module
-      IMPLICIT NONE
-
-      real(amrex_real) R,cp,cv,gamma_constant,omega 
-      real(amrex_real) rho,temperature,entropy,RHOI
-
-      call SF6_parms(R,cp,cv,gamma_constant,omega)
-      RHOI=fort_denconst(2)
-      if (rho.le.zero) then
-       print *,"rho invalid"
-       stop
-      endif
-      if (temperature.le.zero) then
-       print *,"temperature invalid"
-       stop     
-      endif    
-      entropy=temperature/((rho/RHOI)**omega)
-      if (entropy.le.zero) then
-       print *,"entropy invalid"
-       stop
-      endif
-
-      return
-      end subroutine ENTROPY_TEMPERATURE_SF6
-
 
 ! e=(E/rho) - (1/2) (u^2 + v^2)
 ! c^2=dp/drho + (p/rho^2) dp/de
@@ -25856,7 +25657,7 @@ end subroutine print_visual_descriptor
       else if (imattype.eq.13) then
        call EOS_tait_rhohydro(rho,internal_energy,pressure)
       else if (imattype.eq.8) then
-       call EOS_air_ADIABAT(rho,pressure)
+       call EOS_air_ADIABAT(rho,pressure,im)
       else if (imattype.eq.9) then
        call EOS_tait_rho3(rho,internal_energy,pressure)
       else if (imattype.eq.10) then
@@ -26014,7 +25815,7 @@ end subroutine print_visual_descriptor
       else if (imattype.eq.13) then
        call SOUNDSQR_tait_rhohydro(rho,internal_energy,soundsqr)
       else if (imattype.eq.8) then
-       call SOUNDSQR_airADIABAT(rho,internal_energy,soundsqr)
+       call SOUNDSQR_airADIABAT(rho,internal_energy,soundsqr,im)
       else if (imattype.eq.9) then
        call SOUNDSQR_tait_rho3(rho,internal_energy,soundsqr)
       else if (imattype.eq.10) then
@@ -26118,7 +25919,7 @@ end subroutine print_visual_descriptor
       else if (imattype.eq.13) then
        call INTERNAL_tait_rhohydro(rho,temperature,local_internal_energy)
       else if (imattype.eq.8) then
-       call INTERNAL_airADIABAT(rho,temperature,local_internal_energy)
+       call INTERNAL_airADIABAT(rho,temperature,local_internal_energy,im)
       else if (imattype.eq.9) then
        call INTERNAL_tait_rho3(rho,temperature,local_internal_energy)
       else if (imattype.eq.10) then
@@ -26184,11 +25985,15 @@ end subroutine print_visual_descriptor
        print *,"im invalid in TEMPERATURE_material_CORE line 25765 ",im
        stop
       endif
-      if (rho.le.zero) then
+      if (rho.gt.zero) then
+       !do nothing
+      else
        print *,"rho invalid"
        stop
       endif
-      if (internal_energy.le.zero) then
+      if (internal_energy.gt.zero) then
+       !do nothing
+      else
        print *,"internal energy invalid in temperature material_CORE"
        print *,"rho,energy,imat ",rho,internal_energy,imattype 
        stop
@@ -26219,7 +26024,7 @@ end subroutine print_visual_descriptor
       else if (imattype.eq.13) then
        call TEMPERATURE_tait_rhohydro(rho,temperature,internal_energy)
       else if (imattype.eq.8) then
-       call TEMPERATURE_airADIABAT(rho,temperature,internal_energy)
+       call TEMPERATURE_airADIABAT(rho,temperature,internal_energy,im)
       else if (imattype.eq.9) then
        call TEMPERATURE_tait_rho3(rho,temperature,internal_energy)
       else if (imattype.eq.10) then

@@ -394,6 +394,7 @@ namespace amrex{
         int* ns_time_order,
         int* divu_outer_sweeps,
         int* num_divu_outer_sweeps,
+        int* include_compressive_heating,
         int* material_conservation_form,
         int* operation_flag,
         int* energyflag,

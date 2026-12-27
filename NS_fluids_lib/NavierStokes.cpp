@@ -1067,6 +1067,7 @@ Real NavierStokes::visc_coef_boundary_layer_factor=1.0;
 Real NavierStokes::heatvisc_coef=1.0; // heatvisc_coef=(1/(Re Pr))
 
 int NavierStokes::include_viscous_heating=0;
+int NavierStokes::include_compressive_heating=1;
 
 int NavierStokes::multilevel_maxcycle=200;
 int NavierStokes::multilevel_restart_period=20000;
@@ -3339,6 +3340,11 @@ NavierStokes::read_params ()
         (include_viscous_heating>1))
      amrex::Error("include_viscous_heating invalid");
    
+    pp.queryAdd("include_compressive_heating",include_compressive_heating);
+    if ((include_compressive_heating<0)||
+        (include_compressive_heating>1))
+     amrex::Error("include_compressive_heating invalid");
+
     if (ParallelDescriptor::IOProcessor()) {
      std::cout << "local_plotfile_on_restart (NS) = " << 
 	     local_plotfile_on_restart << '\n';
@@ -3358,7 +3364,10 @@ NavierStokes::read_params ()
      std::cout << "visc_coef_boundary_layer_factor " << 
 	    visc_coef_boundary_layer_factor << '\n';
      std::cout << "heatvisc_coef " << heatvisc_coef << '\n';
-     std::cout << "include_viscous_heating " << include_viscous_heating << '\n';
+     std::cout << "include_viscous_heating " << 
+       include_viscous_heating << '\n';
+     std::cout << "include_compressive_heating " << 
+       include_compressive_heating << '\n';
 
      if (gravity_vector_in_table==true) {
 
@@ -20161,6 +20170,7 @@ NavierStokes::SEM_scalar_advection(int init_fluxes,int source_term,
       &ns_time_order,
       &divu_outer_sweeps,
       &num_divu_outer_sweeps,
+      &include_compressive_heating,
       material_conservation_form.dataPtr(), 
       &operation_flag, // 107=OP_ISCHEME_CELL=advection
       &energyflag,

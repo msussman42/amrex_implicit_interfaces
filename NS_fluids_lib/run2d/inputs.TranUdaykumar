@@ -203,10 +203,11 @@ ns.pressure_error_cutoff=0.0 0.0 0.0 0.0
 # yblob-half*radblob3,yblob+half*radblob3,dist)
 # liquid,backing plate (primary), biofilm (secondary), steel ball (last)
 # material_type=1 EOS_tait
+# material_type=8 EOS_air_ADIABAT
 # material_type=14 EOS_air_rho2
 # material_type=38 EOS_Mie_GruneisonADIABAT
-ns.material_type=14 38 38 38 
-ns.material_conservation_form=0 0 0
+ns.material_type=8 38 38 38 
+ns.material_conservation_form=2 2 2
 # FSI_flag for avaiable phase/material
 # 0 fluid (default)
 # 1 solid (PROB_[23]D.F90)
@@ -291,6 +292,7 @@ ns.lax_friedrichs_energy=0.0 0.0 0.0 0.0
 ns.heatviscconst=2400.0 38.0e+5 75.0e+5
 #ns.include_viscous_heating=1 # grad u : tau 
 ns.include_viscous_heating=0 # grad u : tau 
+ns.include_compressive_heating=0 # -p div u (default=1)
 #tank=520x1200x520 mm=52x120x52 cm^3
 #base tank added pressure=
 # (rho)(volume)g/(cross sectional area)=
