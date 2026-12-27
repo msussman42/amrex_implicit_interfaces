@@ -7,6 +7,9 @@ stop_time =  0.15  # maximum problem time
 geometry.coord_sys      = 0        # 0 => cart, 1 => RZ
 geometry.prob_lo   =  0.0 0.0
 geometry.prob_hi   =  1.0 0.04   # 25 to 1
+ns.slice_dir=0
+ns.xslice=0.0 0.0
+ns.ns_tiling=false
 
 ns.num_divu_outer_sweeps=2
 
@@ -64,7 +67,7 @@ amr.plot_int        = 100
 amr.slice_int=100
 amr.plot_file       = plt 
 amr.grid_log        = grdlog  # name of grid logging file
-amr.max_grid_size   = 2048
+amr.max_grid_size   = 100
 #amr.restart         = chk0014
 #amr.trace   =1
 
@@ -101,6 +104,7 @@ ns.adv_dir=1
 ns.tempconst=2.5 2.0
 ns.pressure_error_cutoff=0.0 0.0
 ns.material_type=18 18
+ns.material_conservation_form=1 1
 ns.heatviscconst=0.0 0.0
 ns.viscconst=0.0 0.0 
 ns.denconst=1.0 0.125
