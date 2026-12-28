@@ -12999,15 +12999,15 @@ stop
          else if (energyflag.eq.SUB_OP_THERMAL_DIVUP_OK) then
    
               ! -dt div(u p)/rho
-          if (include_compressive_heating.eq.1) then
+          if ((include_compressive_heating.eq.1).or. &
+              (include_compressive_heating.eq.0)) then
            Eforce_conservative=Eforce_conservative- &
             dt*(AFACE(2)*uface(2)*pres_face(2)- &
                 AFACE(1)*uface(1)*pres_face(1))/ &
             (dencell*VOLTERM)
-          else if (include_compressive_heating.eq.0) then
-           Eforce_conservative=zero
           else
-           print *,"include_compressive_heating invalid"
+           print *,"include_compressive_heating invalid: ", &
+               include_compressive_heating
            stop
           endif
  
@@ -13150,7 +13150,8 @@ stop
           else if (include_compressive_heating.eq.0) then
            Eforce_non_conservative=zero
           else
-           print *,"include_compressive_heating invalid"
+           print *,"include_compressive_heating invalid: ", &
+                   include_compressive_heating
            stop
           endif
 
