@@ -134,7 +134,6 @@ ns.gravity = -980.0
 ns.radblob9=0.02
 ns.tension=80.0 80.0 159.0 #10 deg ice,240
 ns.tension_init=80.0 80.0 114.0 #65 deg ice,240
-ns.density_ratio_relaxation_factor=100.0 100.0 100.0 
 
 ns.min_velocity_for_dt=1.0e-5
 ns.law_of_the_wall=0 0 0 0

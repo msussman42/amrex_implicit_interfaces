@@ -57,7 +57,6 @@ ns.denconst=1.0000E+00 6.2171E-04 1.0438E+00
 # sigma_LS=sigma_GS-0.8606=1.5868-0.8606=0.726
 #ns.tension=9.9938E-01 9.4440E-01 1.5868E+00  #50 degrees
 ns.tension=9.9938E-01 7.26E-01 1.5868E+00  #30 degrees
-ns.density_ratio_relaxation_factor=2.0 2.0 10000.0
 ns.cell_centered_incompressible=1
 
 # Specific Heat Capacity
