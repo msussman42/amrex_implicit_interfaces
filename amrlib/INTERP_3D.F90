@@ -2122,14 +2122,29 @@ stop
                  fine_value=fine_value+ &
                   volall*crse_data(D_DECL(ic,jc,kc),ncrse)
                  voltotal=voltotal+volall
+                else if (wt(SDIM).eq.zero) then
+                 !do nothing
+                else
+                 print *,"wt(SDIM) invalid"
+                 stop
                 endif
 #if (AMREX_SPACEDIM==3)
                enddo ! kc2
 #endif
               enddo ! kc
+             else if (wt(2).eq.zero) then
+              !do nothing
+             else
+              print *,"wt(2) invalid"
+              stop
              endif
             enddo ! jc2
            enddo ! jc
+          else if (wt(1).eq.zero) then
+           !do nothing
+          else
+           print *,"wt(1) invalid ",wt(1)
+           stop
           endif
          enddo ! ic2
         enddo ! ic

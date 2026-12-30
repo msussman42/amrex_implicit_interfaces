@@ -28744,6 +28744,7 @@ void NavierStokes::avgDown_refine_tensor(int scomp) {
   int bfact_c=parent->Space_blockingFactor(level);
   int bfact_f=parent->Space_blockingFactor(f_level);
 
+   //declared in NAVIERSTOKES_3D.F90
   fort_refine_density_avgdown(
    &tid_current,
    &cur_time_slab,

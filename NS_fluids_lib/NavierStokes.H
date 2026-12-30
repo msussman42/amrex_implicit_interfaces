@@ -1104,10 +1104,13 @@ protected:
     void avgDownALL(int stateidx,int startcomp,int numcomp,
       int spectral_override); 
 
+     //declared in NavierStokes3.cpp
     void avgDownALL_TENSOR(); 
 
     void avgDownALL_refine_density(); 
     void avgDown_refine_density(int im_comp); 
+
+     //declared in NavierStokes.cpp
     void avgDown_refine_tensor(int scomp); 
     void avgDown_refine_tensor_localMF(int scomp,int data_MF); 
 

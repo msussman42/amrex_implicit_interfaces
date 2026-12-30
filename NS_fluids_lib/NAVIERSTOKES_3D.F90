@@ -14717,15 +14717,30 @@ END SUBROUTINE SIMP
                print *,"testwt invalid: ",testwt
                stop
               endif
-             endif ! wt(sdim).gt.0
+             else if (wt(SDIM).eq.zero) then
+              !do nothing
+             else
+              print *,"wt(SDIM) invalid"
+              stop
+             endif 
 #if (AMREX_SPACEDIM==3)
             enddo ! kfine2
 #endif
             enddo ! kfine
-           endif ! wt(2)>0
+           else if (wt(2).eq.zero) then
+            !do nothing
+           else
+            print *,"wt(2) invalid"
+            stop
+           endif 
           enddo ! jfine2
           enddo ! jfine
-         endif ! wt(1)>0
+         else if (wt(1).eq.zero) then
+          !do nothing
+         else
+          print *,"wt(1) invalid ",wt(1)
+          stop
+         endif 
         enddo ! ifin2
         enddo ! ifine
 

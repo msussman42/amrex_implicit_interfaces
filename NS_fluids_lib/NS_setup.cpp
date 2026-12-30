@@ -421,10 +421,16 @@ NavierStokes::set_tensor_extrap_components(
   amrex::Error("ENUM_NUM_TENSOR_TYPE invalid");
 
  int refine_flag=0;
+  //increment==1 when forming the rate of deformation tensor 
+  //D=(grad U + grad U^{T})/2
+  //increment==ENUM_NUM_REFINE_DENSITY_TYPE when forming the configuration
+  //tensor "A"
  int increment=1;
  int ijk_index=0;
  int num_type=ENUM_NUM_TENSOR_TYPE;
 
+  //increment==1 when forming the rate of deformation tensor 
+  //D=(grad U + grad U^{T})/2
  if (indx==State_Type) {
   num_type=ENUM_NUM_TENSOR_TYPE_BASE;
  } else if (indx==Tensor_Type) {
@@ -612,7 +618,7 @@ NavierStokes::set_tensor_extrap_components(
    tensor_names,
    tensor_bcs,
    tensor_fill_class,
-   &refine_elastic_pc_interp);
+   &refine_elastic_pc_interp); //type is RefineElasticInterp
  } else
   amrex::Error("indx invalid");
 

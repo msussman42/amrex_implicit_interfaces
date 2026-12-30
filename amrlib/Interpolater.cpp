@@ -177,6 +177,18 @@ RefineDensityInterp::interp (Real time,
   amrex::Error("must interpolate all RefineDensity data at once");
  }
 
+ if ((crse_comp/ncomp)*ncomp==crse_comp) {
+  //do nothing
+ } else
+  amrex::Error("crse_comp not div by 4(sdim-1)");
+
+ if ((fine_comp/ncomp)*ncomp==fine_comp) {
+  //do nothing
+ } else
+  amrex::Error("fine_comp not div by 4(sdim-1)");
+
+
+
  fort_refine_density_interp(
   cdat,AMREX_ARLIM(clo),AMREX_ARLIM(chi),
   clo,chi,
@@ -254,6 +266,16 @@ RefineElasticInterp::interp (Real time,
   std::cout << "increment " << increment << '\n';
   amrex::Error("must interpolate RefineElastic in sections");
  }
+
+ if ((crse_comp/increment)*increment==crse_comp) {
+  //do nothing
+ } else
+  amrex::Error("crse_comp not div by 4(sdim-1)");
+
+ if ((fine_comp/increment)*increment==fine_comp) {
+  //do nothing
+ } else
+  amrex::Error("fine_comp not div by 4(sdim-1)");
 
  for (int isec=0;isec<nsections;isec++) {
 
