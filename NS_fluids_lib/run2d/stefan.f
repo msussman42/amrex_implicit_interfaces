@@ -129,6 +129,8 @@ c 1d stefan problem
 c Welch and Wilson, JCP 2000
 c lambda exp(lambda^2)erf(lambda)=
 c   cp (theta_wall - theta_sat)/(h_{lg}Pi^.5)
+c h_{lg}<0 if freezing
+c deltat<0 if freezing
       real*8 function transf(x,cp)
       IMPLICIT NONE
 
@@ -591,6 +593,8 @@ c 1d stefan
 c transf=x e^{x^{2}}*erf(x)-cp/sqrt(pi)
 c lambda exp(lambda^2)erf(lambda)=
 c   cp (theta_wall - theta_sat)/(h_{lg}Pi^.5)
+c h_{lg}<0 if freezing
+c deltat<0 if freezing
          fb=transf(b,fact)
          do while (fb.le.0.0) 
           b=2.0*b
